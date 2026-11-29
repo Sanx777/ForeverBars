@@ -144,17 +144,31 @@ local function AcquirePopup()
     return p
 end
 
+local BLIZZ_FCT_DAMAGE_CVARS = {
+    "floatingCombatTextCombatDamage_v2",
+    "floatingCombatTextCombatLogPeriodicSpells_v2",
+    "floatingCombatTextPetMeleeDamage_v2",
+    "floatingCombatTextPetSpellDamage_v2",
+    "floatingCombatTextCombatDamage",
+    "floatingCombatTextCombatLogPeriodicSpells",
+    "floatingCombatTextPetMeleeDamage",
+    "floatingCombatTextPetSpellDamage",
+}
+
 function NS:ApplyBlizzardFCTCVar()
-    if not self.db or not SetCVar then
+    if not self.db then
         return
     end
     if InCombatLockdown and InCombatLockdown() then
         return
     end
-    if self.db.fctEnabled and self.db.fctHideBlizzard then
-        pcall(SetCVar, "floatingCombatTextCombatDamage", "0")
-    else
-        pcall(SetCVar, "floatingCombatTextCombatDamage", "1")
+    local val = (self.db.fctEnabled and self.db.fctHideBlizzard) and "0" or "1"
+    local setter = (C_CVar and C_CVar.SetCVar) or SetCVar
+    if not setter then
+        return
+    end
+    for _, cvar in ipairs(BLIZZ_FCT_DAMAGE_CVARS) do
+        pcall(setter, cvar, val)
     end
 end
 
