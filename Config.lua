@@ -62,8 +62,242 @@ function NS:SyncAllOptionControls()
 end
 
 -- =========================================================
+-- Reusable Section Builders (Shared between /fb & Options)
+-- =========================================================
+
+local function BuildBarSettingsControls(container, startY)
+    local tickLabel = container:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    tickLabel:SetPoint("TOPLEFT", 18, startY)
+    tickLabel:SetText("LoL-Staffelung:")
+
+    local tickBtn = CreateBtn(container, "", 275, 22, function()
+        NS.db.tickMode = CycleKey(NS.TICK_MODES, NS.db.tickMode or "AUTO")
+        NS:RefreshAllNameplates()
+        NS:SyncAllOptionControls()
+    end)
+    tickBtn:SetPoint("LEFT", tickLabel, "RIGHT", 12, 0)
+    table.insert(syncedControls, function()
+        tickBtn:SetText(FindLabel(NS.TICK_MODES, NS.db.tickMode or "AUTO"))
+    end)
+
+    local textLabel = container:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    textLabel:SetPoint("TOPLEFT", 18, startY - 30)
+    textLabel:SetText("HP-Anzeige:")
+
+    local textBtn = CreateBtn(container, "", 275, 22, function()
+        NS.db.textFormat = CycleKey(NS.TEXT_FORMATS, NS.db.textFormat or "BOTH")
+        NS:RefreshAllNameplates()
+        NS:SyncAllOptionControls()
+    end)
+    textBtn:SetPoint("LEFT", textLabel, "RIGHT", 25, 0)
+    table.insert(syncedControls, function()
+        textBtn:SetText(FindLabel(NS.TEXT_FORMATS, NS.db.textFormat or "BOTH"))
+    end)
+
+    local fontLabel = container:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    fontLabel:SetPoint("TOPLEFT", 18, startY - 60)
+    fontLabel:SetText("Schriftgröße:")
+
+    local fMinus = CreateBtn(container, "-", 28, 22, function()
+        NS.db.fontSize = math.max(7, (NS.db.fontSize or 9) - 1)
+        NS:RefreshAllNameplates()
+        NS:SyncAllOptionControls()
+    end)
+    fMinus:SetPoint("LEFT", fontLabel, "RIGHT", 20, 0)
+
+    local fontVal = container:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    fontVal:SetSize(48, 20)
+    fontVal:SetPoint("LEFT", fMinus, "RIGHT", 4, 0)
+    fontVal:SetJustifyH("CENTER")
+    table.insert(syncedControls, function()
+        fontVal:SetText((NS.db.fontSize or 9) .. " px")
+    end)
+
+    local fPlus = CreateBtn(container, "+", 28, 22, function()
+        NS.db.fontSize = math.min(18, (NS.db.fontSize or 9) + 1)
+        NS:RefreshAllNameplates()
+        NS:SyncAllOptionControls()
+    end)
+    fPlus:SetPoint("LEFT", fontVal, "RIGHT", 4, 0)
+
+    local posLabel = container:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    posLabel:SetPoint("TOPLEFT", 18, startY - 90)
+    posLabel:SetText("Welle Pos (X):")
+
+    local posLeft = CreateBtn(container, "<-", 30, 22, function()
+        NS.db.waveOffsetX = math.max(-24, (NS.db.waveOffsetX or 11) - 2)
+        NS:RefreshAllNameplates()
+        NS:SyncAllOptionControls()
+    end)
+    posLeft:SetPoint("LEFT", posLabel, "RIGHT", 14, 0)
+
+    local posVal = container:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    posVal:SetSize(46, 20)
+    posVal:SetPoint("LEFT", posLeft, "RIGHT", 2, 0)
+    posVal:SetJustifyH("CENTER")
+    table.insert(syncedControls, function()
+        posVal:SetText(string.format("%+d px", NS.db.waveOffsetX or 11))
+    end)
+
+    local posRight = CreateBtn(container, "->", 30, 22, function()
+        NS.db.waveOffsetX = math.min(36, (NS.db.waveOffsetX or 11) + 2)
+        NS:RefreshAllNameplates()
+        NS:SyncAllOptionControls()
+    end)
+    posRight:SetPoint("LEFT", posVal, "RIGHT", 2, 0)
+
+    local widthLabel = container:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    widthLabel:SetPoint("LEFT", posRight, "RIGHT", 12, 0)
+    widthLabel:SetText("Breite:")
+
+    local wMinus = CreateBtn(container, "-", 24, 22, function()
+        NS.db.waveWidth = math.max(12, (NS.db.waveWidth or 32) - 4)
+        NS:RefreshAllNameplates()
+        NS:SyncAllOptionControls()
+    end)
+    wMinus:SetPoint("LEFT", widthLabel, "RIGHT", 6, 0)
+
+    local wVal = container:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    wVal:SetSize(40, 20)
+    wVal:SetPoint("LEFT", wMinus, "RIGHT", 2, 0)
+    wVal:SetJustifyH("CENTER")
+    table.insert(syncedControls, function()
+        wVal:SetText((NS.db.waveWidth or 32) .. "px")
+    end)
+
+    local wPlus = CreateBtn(container, "+", 24, 22, function()
+        NS.db.waveWidth = math.min(64, (NS.db.waveWidth or 32) + 4)
+        NS:RefreshAllNameplates()
+        NS:SyncAllOptionControls()
+    end)
+    wPlus:SetPoint("LEFT", wVal, "RIGHT", 2, 0)
+
+    CreateCheckbox(container, "HP-Zahlen auf Namensplaketten anzeigen", 14, startY - 122,
+        function() return NS.db.showHealthText end,
+        function(v) NS.db.showHealthText = v end
+    )
+    CreateCheckbox(container, "Gruppenmitglieder-HP-Bar in Hellblau färben (Shift+V)", 14, startY - 148,
+        function() return NS.db.partyLightBlue end,
+        function(v) NS.db.partyLightBlue = v end
+    )
+    CreateCheckbox(container, "Schwimmendes Balken-Ende + Schadens-Nachlauf", 14, startY - 174,
+        function() return NS.db.liquidWave end,
+        function(v) NS.db.liquidWave = v end
+    )
+    CreateCheckbox(container, "Wellen-Animation bei 100% HP deaktivieren", 32, startY - 200,
+        function() return NS.db.hideWaveAtFull ~= false end,
+        function(v) NS.db.hideWaveAtFull = v end
+    )
+    CreateCheckbox(container, "Zerrissene Bar + Riss-Schild bei Armor-Shred", 14, startY - 226,
+        function() return NS.db.armorShatter end,
+        function(v) NS.db.armorShatter = v end
+    )
+    CreateCheckbox(container, "HP-Bar wackelt & blitzt auf bei kritischen Treffern (Crit)", 14, startY - 252,
+        function() return NS.db.critShake end,
+        function(v) NS.db.critShake = v end
+    )
+    CreateCheckbox(container, "HP-Bar zerspringt in Splitter beim Tod des Gegners", 14, startY - 278,
+        function() return NS.db.deathShatter ~= false end,
+        function(v) NS.db.deathShatter = v end
+    )
+    CreateCheckbox(container, "Minimap-Icon oben rechts an der Karte anzeigen", 14, startY - 304,
+        function() return NS.db.showMinimap end,
+        function(v)
+            NS.db.showMinimap = v
+            if NS.UpdateMinimapVisibility then
+                NS:UpdateMinimapVisibility()
+            end
+        end
+    )
+end
+
+local function BuildCombatTextControls(container, startY)
+    CreateCheckbox(container, "Satisfying Combat-Text aktivieren (Schadenszahlen)", 14, startY,
+        function() return NS.db.fctEnabled ~= false end,
+        function(v)
+            NS.db.fctEnabled = v
+            if NS.ApplyBlizzardFCTCVar then NS:ApplyBlizzardFCTCVar() end
+        end
+    )
+
+    local styleLabel = container:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    styleLabel:SetPoint("TOPLEFT", 18, startY - 34)
+    styleLabel:SetText("Flug-Animation:")
+
+    local styleBtn = CreateBtn(container, "", 265, 22, function()
+        NS.db.fctStyle = CycleKey(NS.FCT_STYLES, NS.db.fctStyle or "FOUNTAIN")
+        NS:SyncAllOptionControls()
+    end)
+    styleBtn:SetPoint("LEFT", styleLabel, "RIGHT", 10, 0)
+    table.insert(syncedControls, function()
+        styleBtn:SetText(FindLabel(NS.FCT_STYLES, NS.db.fctStyle or "FOUNTAIN"))
+    end)
+
+    local fontLabel = container:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    fontLabel:SetPoint("TOPLEFT", 18, startY - 64)
+    fontLabel:SetText("Schriftart:")
+
+    local fontBtn = CreateBtn(container, "", 265, 22, function()
+        NS.db.fctFont = CycleKey(NS.FCT_FONTS, NS.db.fctFont or "SKURRI")
+        NS:SyncAllOptionControls()
+    end)
+    fontBtn:SetPoint("LEFT", fontLabel, "RIGHT", 36, 0)
+    table.insert(syncedControls, function()
+        fontBtn:SetText(FindLabel(NS.FCT_FONTS, NS.db.fctFont or "SKURRI"))
+    end)
+
+    local scaleLabel = container:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    scaleLabel:SetPoint("TOPLEFT", 18, startY - 94)
+    scaleLabel:SetText("Zahlen-Größe:")
+
+    local sMinus = CreateBtn(container, "-", 28, 22, function()
+        NS.db.fctScale = math.max(0.7, math.floor(((NS.db.fctScale or 1.0) - 0.1) * 10 + 0.5) / 10)
+        NS:SyncAllOptionControls()
+    end)
+    sMinus:SetPoint("LEFT", scaleLabel, "RIGHT", 16, 0)
+
+    local scaleVal = container:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    scaleVal:SetSize(56, 20)
+    scaleVal:SetPoint("LEFT", sMinus, "RIGHT", 4, 0)
+    scaleVal:SetJustifyH("CENTER")
+    table.insert(syncedControls, function()
+        scaleVal:SetText(string.format("%d%%", math.floor(((NS.db.fctScale or 1.0) * 100) + 0.5)))
+    end)
+
+    local sPlus = CreateBtn(container, "+", 28, 22, function()
+        NS.db.fctScale = math.min(1.8, math.floor(((NS.db.fctScale or 1.0) + 0.1) * 10 + 0.5) / 10)
+        NS:SyncAllOptionControls()
+    end)
+    sPlus:SetPoint("LEFT", scaleVal, "RIGHT", 4, 0)
+
+    CreateCheckbox(container, "Goldener Starburst-Lichtblitz hinter kritischen Treffern", 14, startY - 128,
+        function() return NS.db.fctCritGlow ~= false end,
+        function(v) NS.db.fctCritGlow = v end
+    )
+    CreateCheckbox(container, "Knackiger Sound-Effekt bei Crits abspielen", 14, startY - 154,
+        function() return NS.db.fctCritSound == true end,
+        function(v) NS.db.fctCritSound = v end
+    )
+    CreateCheckbox(container, "Standard-WoW-Schadenszahlen ausblenden (keine Doppel-Zahlen)", 14, startY - 180,
+        function() return NS.db.fctHideBlizzard ~= false end,
+        function(v)
+            NS.db.fctHideBlizzard = v
+            if NS.ApplyBlizzardFCTCVar then NS:ApplyBlizzardFCTCVar() end
+        end
+    )
+
+    local note = container:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    note:SetPoint("TOPLEFT", 18, startY - 216)
+    note:SetPoint("RIGHT", -16, 0)
+    note:SetJustifyH("LEFT")
+    note:SetText("Jede Zauberschule leuchtet in eigener Farbe (Feuer, Frost, Schatten, Arkan, Heilig, Natur, Physisch). Crits springen elastisch groß auf und bleiben kurz in der Luft stehen!")
+end
+
+-- =========================================================
 -- Quick Settings & Interactive Live Preview Panel (/fb)
 -- =========================================================
+
+local DEMO_SCHOOLS = { 1, 4, 16, 32, 2, 8, 64 }
 
 function NS:InitConfigUI()
     if self.configFrame then
@@ -71,8 +305,8 @@ function NS:InitConfigUI()
     end
 
     local panel = CreateFrame("Frame", "ForeverBarsConfigFrame", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
-    panel:SetSize(446, 592)
-    panel:SetPoint("CENTER", UIParent, "CENTER", 0, 30)
+    panel:SetSize(454, 598)
+    panel:SetPoint("CENTER", UIParent, "CENTER", 0, 20)
     panel:SetFrameStrata("DIALOG")
     panel:SetClampedToScreen(true)
     panel:SetMovable(true)
@@ -98,15 +332,15 @@ function NS:InitConfigUI()
 
     local title = panel:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
     title:SetPoint("TOPLEFT", 14, -12)
-    title:SetText("|cff44ccffForeverBars|r — Nameplate HP-Balken")
+    title:SetText("|cff44ccffForeverBars|r v" .. (NS.VERSION or "1.2.0"))
 
     local closeBtn = CreateFrame("Button", nil, panel, "UIPanelCloseButton")
     closeBtn:SetPoint("TOPRIGHT", -2, -2)
 
-    -- Live Interactive Preview Bar
+    -- Live Interactive Preview Box
     local prevBox = CreateFrame("Frame", nil, panel, BackdropTemplateMixin and "BackdropTemplate" or nil)
-    prevBox:SetSize(414, 134)
-    prevBox:SetPoint("TOPLEFT", 16, -40)
+    prevBox:SetSize(422, 134)
+    prevBox:SetPoint("TOPLEFT", 16, -38)
     if prevBox.SetBackdrop then
         prevBox:SetBackdrop({
             bgFile = "Interface\\Buttons\\WHITE8X8",
@@ -119,7 +353,7 @@ function NS:InitConfigUI()
 
     local prevHeader = prevBox:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     prevHeader:SetPoint("TOPLEFT", 10, -8)
-    prevHeader:SetText("Live-Vorschau (teste alle Effekte direkt hier!):")
+    prevHeader:SetText("Live-Vorschau (HP-Balken + Satisfying Combat-Text testen!):")
 
     local barAnchor = CreateFrame("Frame", nil, prevBox, BackdropTemplateMixin and "BackdropTemplate" or nil)
     barAnchor:SetSize(250, 22)
@@ -141,7 +375,7 @@ function NS:InitConfigUI()
     demo.trailRatio = 1850 / 2400
     demo.trailHold = 0
     demo.shattered = false
-    demo.previewKind = "hostile" -- "hostile" | "neutral" | "party"
+    demo.previewKind = "hostile"
     demo.shakeTime = 0
     demo.shakeDuration = 0.34
     demo.waveClock = 0
@@ -157,9 +391,9 @@ function NS:InitConfigUI()
     demo.fill:SetColorTexture(0.84, 0.14, 0.16, 1.0)
 
     demo.wave = demo:CreateTexture(nil, "ARTWORK", nil, 3)
-    demo.wave:SetPoint("TOPRIGHT", demo.fill, "TOPRIGHT", 13, 0)
-    demo.wave:SetPoint("BOTTOMRIGHT", demo.fill, "BOTTOMRIGHT", 13, 0)
-    demo.wave:SetWidth(38)
+    demo.wave:SetPoint("TOPRIGHT", demo.fill, "TOPRIGHT", 11, 0)
+    demo.wave:SetPoint("BOTTOMRIGHT", demo.fill, "BOTTOMRIGHT", 11, 0)
+    demo.wave:SetWidth(32)
     demo.wave:SetTexture(NS.WAVE_FRAMES[1])
 
     demo.ticks = {}
@@ -195,6 +429,17 @@ function NS:InitConfigUI()
     panel.demo = demo
     panel.barAnchor = barAnchor
 
+    local function GetDemoScreenCenter()
+        local bx, by = barAnchor:GetCenter()
+        local bScale = barAnchor:GetEffectiveScale()
+        local uiScale = UIParent:GetEffectiveScale()
+        if bx and by and uiScale > 0 then
+            local r = bScale / uiScale
+            return bx * r, by * r, barAnchor:GetWidth() * r, barAnchor:GetHeight() * r
+        end
+        return nil
+    end
+
     function NS:RefreshPreviewBar()
         if not panel.demo or not self.db then
             return
@@ -224,7 +469,6 @@ function NS:InitConfigUI()
         end
         d.lastColorR, d.lastColorG, d.lastColorB = wr, wg, wb
 
-        -- Live wave manual X-offset & width
         local offsetX = (self.db.waveOffsetX or 11)
         d.wave:ClearAllPoints()
         d.wave:SetPoint("TOPRIGHT", d.fill, "TOPRIGHT", offsetX, 0)
@@ -324,42 +568,60 @@ function NS:InitConfigUI()
         end
     end)
 
-    local hitBtn = CreateBtn(prevBox, "Treffer -15%", 78, 22, function()
+    local function TriggerDemoHit(isCrit, school)
         if not demo:IsShown() then demo:Show() end
+        local dmg = isCrit and math.random(920, 1890) or math.random(240, 560)
         demo.trailRatio = math.max(demo.trailRatio, demo.hp / demo.maxHp)
         demo.trailHold = 0.18
-        demo.hp = math.max(120, demo.hp - math.floor(demo.maxHp * 0.15))
-        NS:RefreshPreviewBar()
-    end)
-    hitBtn:SetPoint("BOTTOMLEFT", 8, 34)
-
-    local critBtn = CreateBtn(prevBox, "CRIT!", 58, 22, function()
-        if not demo:IsShown() then demo:Show() end
-        demo.trailRatio = math.max(demo.trailRatio, demo.hp / demo.maxHp)
-        demo.trailHold = 0.18
-        demo.hp = math.max(120, demo.hp - math.floor(demo.maxHp * 0.28))
-        if NS.db.critShake then
+        demo.hp = math.max(120, demo.hp - math.floor(demo.maxHp * (isCrit and 0.22 or 0.11)))
+        if isCrit and NS.db.critShake then
             demo.shakeTime = demo.shakeDuration
         end
         NS:RefreshPreviewBar()
+
+        local cx, cy = GetDemoScreenCenter()
+        if cx and cy and NS.SpawnCombatNumber then
+            NS:SpawnCombatNumber(cx, cy + 12, dmg, isCrit, false, school or DEMO_SCHOOLS[math.random(#DEMO_SCHOOLS)], nil)
+        end
+    end
+
+    local hitBtn = CreateBtn(prevBox, "Treffer", 64, 22, function()
+        TriggerDemoHit(false)
+    end)
+    hitBtn:SetPoint("BOTTOMLEFT", 8, 34)
+
+    local critBtn = CreateBtn(prevBox, "CRIT!", 56, 22, function()
+        TriggerDemoHit(true, 4)
     end)
     critBtn:SetPoint("LEFT", hitBtn, "RIGHT", 4, 0)
 
-    local shredBtn = CreateBtn(prevBox, "Armor", 62, 22, function()
+    local comboBtn = CreateBtn(prevBox, "Kombo x5", 74, 22, function()
+        demo.hp = demo.maxHp
+        demo.trailRatio = 1.0
+        demo:Show()
+        NS:RefreshPreviewBar()
+        local schools = { 1, 4, 16, 32, 4 }
+        for i = 1, 5 do
+            C_Timer.After((i - 1) * 0.16, function()
+                if panel:IsShown() then
+                    TriggerDemoHit(i == 5, schools[i])
+                end
+            end)
+        end
+    end)
+    comboBtn:SetPoint("LEFT", critBtn, "RIGHT", 4, 0)
+
+    local shredBtn = CreateBtn(prevBox, "Armor", 56, 22, function()
         if not demo:IsShown() then demo:Show() end
         demo.shattered = not demo.shattered
         NS:RefreshPreviewBar()
     end)
-    shredBtn:SetPoint("LEFT", critBtn, "RIGHT", 4, 0)
+    shredBtn:SetPoint("LEFT", comboBtn, "RIGHT", 4, 0)
 
-    local killBtn = CreateBtn(prevBox, "Tod! (Zerspringt)", 112, 22, function()
-        local bx, by = barAnchor:GetCenter()
-        local bw, bh = barAnchor:GetWidth(), barAnchor:GetHeight()
-        local bScale = barAnchor:GetEffectiveScale()
-        local uiScale = UIParent:GetEffectiveScale()
-        if bx and by and uiScale > 0 and NS.SpawnBarShatterEffect then
-            local r = bScale / uiScale
-            NS:SpawnBarShatterEffect(bx * r, by * r, bw * r, bh * r, demo.lastColorR, demo.lastColorG, demo.lastColorB)
+    local killBtn = CreateBtn(prevBox, "Tod!", 54, 22, function()
+        local cx, cy, bw, bh = GetDemoScreenCenter()
+        if cx and cy and NS.SpawnBarShatterEffect then
+            NS:SpawnBarShatterEffect(cx, cy, bw, bh, demo.lastColorR, demo.lastColorG, demo.lastColorB)
         end
         demo:Hide()
         C_Timer.After(0.75, function()
@@ -374,7 +636,7 @@ function NS:InitConfigUI()
     end)
     killBtn:SetPoint("LEFT", shredBtn, "RIGHT", 4, 0)
 
-    local resetBtn = CreateBtn(prevBox, "Reset", 68, 22, function()
+    local resetBtn = CreateBtn(prevBox, "Reset", 62, 22, function()
         demo.hp = demo.maxHp
         demo.trailRatio = 1.0
         demo.shattered = false
@@ -383,7 +645,7 @@ function NS:InitConfigUI()
     end)
     resetBtn:SetPoint("LEFT", killBtn, "RIGHT", 4, 0)
 
-    local partyBtn = CreateBtn(prevBox, "Wechseln: Gegner (Rot) / Neutral (Gelb) / Gruppe (Hellblau)", 398, 20, function()
+    local partyBtn = CreateBtn(prevBox, "Farbe wechseln: Gegner (Rot) / Neutral (Gelb) / Gruppe (Hellblau)", 406, 20, function()
         if not demo:IsShown() then demo:Show() end
         if demo.previewKind == "hostile" then
             demo.previewKind = "neutral"
@@ -396,165 +658,51 @@ function NS:InitConfigUI()
     end)
     partyBtn:SetPoint("BOTTOMLEFT", 8, 8)
 
-    -- Shared Settings Builder for both /fb panel and Blizzard Options
-    local function BuildSettingsControls(container, startY)
-        local tickLabel = container:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-        tickLabel:SetPoint("TOPLEFT", 18, startY)
-        tickLabel:SetText("LoL-Staffelung:")
+    -- =========================================================
+    -- 2 Clean Tabs: [HP-Balken] & [Combat-Text]
+    -- =========================================================
+    local tabBars = CreateFrame("Frame", nil, panel)
+    tabBars:SetPoint("TOPLEFT", 0, -210)
+    tabBars:SetPoint("BOTTOMRIGHT", 0, 26)
+    BuildBarSettingsControls(tabBars, -4)
 
-        local tickBtn = CreateBtn(container, "", 275, 22, function()
-            local nextKey = CycleKey(NS.TICK_MODES, NS.db.tickMode or "AUTO")
-            NS.db.tickMode = nextKey
-            NS:RefreshAllNameplates()
-            NS:SyncAllOptionControls()
-        end)
-        tickBtn:SetPoint("LEFT", tickLabel, "RIGHT", 12, 0)
-        table.insert(syncedControls, function()
-            tickBtn:SetText(FindLabel(NS.TICK_MODES, NS.db.tickMode or "AUTO"))
-        end)
+    local tabFCT = CreateFrame("Frame", nil, panel)
+    tabFCT:SetPoint("TOPLEFT", 0, -210)
+    tabFCT:SetPoint("BOTTOMRIGHT", 0, 26)
+    BuildCombatTextControls(tabFCT, -4)
+    tabFCT:Hide()
 
-        local textLabel = container:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-        textLabel:SetPoint("TOPLEFT", 18, startY - 30)
-        textLabel:SetText("HP-Anzeige:")
-
-        local textBtn = CreateBtn(container, "", 275, 22, function()
-            local nextKey = CycleKey(NS.TEXT_FORMATS, NS.db.textFormat or "BOTH")
-            NS.db.textFormat = nextKey
-            NS:RefreshAllNameplates()
-            NS:SyncAllOptionControls()
-        end)
-        textBtn:SetPoint("LEFT", textLabel, "RIGHT", 25, 0)
-        table.insert(syncedControls, function()
-            textBtn:SetText(FindLabel(NS.TEXT_FORMATS, NS.db.textFormat or "BOTH"))
-        end)
-
-        local fontLabel = container:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-        fontLabel:SetPoint("TOPLEFT", 18, startY - 60)
-        fontLabel:SetText("Schriftgröße:")
-
-        local fMinus = CreateBtn(container, "-", 28, 22, function()
-            NS.db.fontSize = math.max(7, (NS.db.fontSize or 9) - 1)
-            NS:RefreshAllNameplates()
-            NS:SyncAllOptionControls()
-        end)
-        fMinus:SetPoint("LEFT", fontLabel, "RIGHT", 20, 0)
-
-        local fontVal = container:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        fontVal:SetSize(48, 20)
-        fontVal:SetPoint("LEFT", fMinus, "RIGHT", 4, 0)
-        fontVal:SetJustifyH("CENTER")
-        table.insert(syncedControls, function()
-            fontVal:SetText((NS.db.fontSize or 9) .. " px")
-        end)
-
-        local fPlus = CreateBtn(container, "+", 28, 22, function()
-            NS.db.fontSize = math.min(18, (NS.db.fontSize or 9) + 1)
-            NS:RefreshAllNameplates()
-            NS:SyncAllOptionControls()
-        end)
-        fPlus:SetPoint("LEFT", fontVal, "RIGHT", 4, 0)
-
-        -- Manual Wave X-Position & Width controls
-        local posLabel = container:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-        posLabel:SetPoint("TOPLEFT", 18, startY - 90)
-        posLabel:SetText("Welle Pos (X):")
-
-        local posLeft = CreateBtn(container, "<-", 30, 22, function()
-            NS.db.waveOffsetX = math.max(-24, (NS.db.waveOffsetX or 11) - 2)
-            NS:RefreshAllNameplates()
-            NS:SyncAllOptionControls()
-        end)
-        posLeft:SetPoint("LEFT", posLabel, "RIGHT", 14, 0)
-
-        local posVal = container:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        posVal:SetSize(46, 20)
-        posVal:SetPoint("LEFT", posLeft, "RIGHT", 2, 0)
-        posVal:SetJustifyH("CENTER")
-        table.insert(syncedControls, function()
-            local v = NS.db.waveOffsetX or 11
-            posVal:SetText(string.format("%+d px", v))
-        end)
-
-        local posRight = CreateBtn(container, "->", 30, 22, function()
-            NS.db.waveOffsetX = math.min(36, (NS.db.waveOffsetX or 11) + 2)
-            NS:RefreshAllNameplates()
-            NS:SyncAllOptionControls()
-        end)
-        posRight:SetPoint("LEFT", posVal, "RIGHT", 2, 0)
-
-        local widthLabel = container:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-        widthLabel:SetPoint("LEFT", posRight, "RIGHT", 12, 0)
-        widthLabel:SetText("Breite:")
-
-        local wMinus = CreateBtn(container, "-", 24, 22, function()
-            NS.db.waveWidth = math.max(12, (NS.db.waveWidth or 32) - 4)
-            NS:RefreshAllNameplates()
-            NS:SyncAllOptionControls()
-        end)
-        wMinus:SetPoint("LEFT", widthLabel, "RIGHT", 6, 0)
-
-        local wVal = container:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        wVal:SetSize(40, 20)
-        wVal:SetPoint("LEFT", wMinus, "RIGHT", 2, 0)
-        wVal:SetJustifyH("CENTER")
-        table.insert(syncedControls, function()
-            wVal:SetText((NS.db.waveWidth or 32) .. "px")
-        end)
-
-        local wPlus = CreateBtn(container, "+", 24, 22, function()
-            NS.db.waveWidth = math.min(64, (NS.db.waveWidth or 32) + 4)
-            NS:RefreshAllNameplates()
-            NS:SyncAllOptionControls()
-        end)
-        wPlus:SetPoint("LEFT", wVal, "RIGHT", 2, 0)
-
-        CreateCheckbox(container, "HP-Zahlen auf Namensplaketten anzeigen", 14, startY - 122,
-            function() return NS.db.showHealthText end,
-            function(v) NS.db.showHealthText = v end
-        )
-        CreateCheckbox(container, "Gruppenmitglieder-HP-Bar in Hellblau färben (Shift+V)", 14, startY - 148,
-            function() return NS.db.partyLightBlue end,
-            function(v) NS.db.partyLightBlue = v end
-        )
-        CreateCheckbox(container, "Schwimmendes Balken-Ende + Schadens-Nachlauf", 14, startY - 174,
-            function() return NS.db.liquidWave end,
-            function(v) NS.db.liquidWave = v end
-        )
-        CreateCheckbox(container, "Wellen-Animation bei 100% HP deaktivieren", 32, startY - 200,
-            function() return NS.db.hideWaveAtFull ~= false end,
-            function(v) NS.db.hideWaveAtFull = v end
-        )
-        CreateCheckbox(container, "Zerrissene Bar + Riss-Schild bei Armor-Shred", 14, startY - 226,
-            function() return NS.db.armorShatter end,
-            function(v) NS.db.armorShatter = v end
-        )
-        CreateCheckbox(container, "HP-Bar wackelt & blitzt auf bei kritischen Treffern (Crit)", 14, startY - 252,
-            function() return NS.db.critShake end,
-            function(v) NS.db.critShake = v end
-        )
-        CreateCheckbox(container, "HP-Bar zerspringt in Splitter beim Tod des Gegners", 14, startY - 278,
-            function() return NS.db.deathShatter ~= false end,
-            function(v) NS.db.deathShatter = v end
-        )
-        CreateCheckbox(container, "Minimap-Icon oben rechts an der Karte anzeigen", 14, startY - 304,
-            function() return NS.db.showMinimap end,
-            function(v)
-                NS.db.showMinimap = v
-                if NS.UpdateMinimapVisibility then
-                    NS:UpdateMinimapVisibility()
-                end
-            end
-        )
+    local tabBtnBars, tabBtnFCT
+    local function SelectTab(which)
+        if which == "FCT" then
+            tabBars:Hide()
+            tabFCT:Show()
+            tabBtnBars:Enable()
+            tabBtnFCT:Disable()
+        else
+            tabFCT:Hide()
+            tabBars:Show()
+            tabBtnFCT:Enable()
+            tabBtnBars:Disable()
+        end
     end
-    self._BuildSettingsControls = BuildSettingsControls
 
-    BuildSettingsControls(panel, -190)
+    tabBtnBars = CreateBtn(panel, "HP-Balken Einstellungen", 206, 24, function()
+        SelectTab("BARS")
+    end)
+    tabBtnBars:SetPoint("TOPLEFT", 16, -180)
+
+    tabBtnFCT = CreateBtn(panel, "Combat-Text (Schadenszahlen)", 206, 24, function()
+        SelectTab("FCT")
+    end)
+    tabBtnFCT:SetPoint("LEFT", tabBtnBars, "RIGHT", 10, 0)
+    SelectTab("BARS")
 
     local hint = panel:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    hint:SetPoint("BOTTOMLEFT", 16, 12)
-    hint:SetPoint("BOTTOMRIGHT", -16, 12)
+    hint:SetPoint("BOTTOMLEFT", 16, 10)
+    hint:SetPoint("BOTTOMRIGHT", -16, 10)
     hint:SetJustifyH("LEFT")
-    hint:SetText("Tipps: Gegner-Balken [V], Gruppen-Balken [Shift+V]. Auch unter ESC -> Optionen -> AddOns.")
+    hint:SetText("Tipps: Gegner [V], Gruppe [Shift+V]. Auch unter ESC -> Optionen -> AddOns -> ForeverBars.")
 
     panel:SetScript("OnShow", function()
         NS:SyncAllOptionControls()
@@ -589,21 +737,47 @@ function NS:InitBlizzardOptions()
     opt.name = "ForeverBars"
 
     local title = opt:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-    title:SetPoint("TOPLEFT", 16, -16)
-    title:SetText("|cff44ccffForeverBars|r v" .. (NS.VERSION or "1.0.0"))
+    title:SetPoint("TOPLEFT", 16, -14)
+    title:SetText("|cff44ccffForeverBars|r v" .. (NS.VERSION or "1.2.0"))
 
     local desc = opt:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    desc:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -6)
-    desc:SetText("LoL-gestaffelte Nameplate-HP-Balken, HP-Zahlen, Hellblau für Gruppe, Wellen-Kante, Armor-Shred & Crit-Shake.")
+    desc:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -4)
+    desc:SetText("LoL-gestaffelte Nameplates, Wellen-Kante, Armor-Shred, Tod-Zerspringen & wuchtiger Combat-Text.")
 
-    if self._BuildSettingsControls then
-        self._BuildSettingsControls(opt, -74)
+    -- Sub-tabs inside Blizzard Options so everything fits cleanly without clipping!
+    local optBars = CreateFrame("Frame", nil, opt)
+    optBars:SetPoint("TOPLEFT", 0, -86)
+    optBars:SetPoint("BOTTOMRIGHT", 0, 0)
+    BuildBarSettingsControls(optBars, -4)
+
+    local optFCT = CreateFrame("Frame", nil, opt)
+    optFCT:SetPoint("TOPLEFT", 0, -86)
+    optFCT:SetPoint("BOTTOMRIGHT", 0, 0)
+    BuildCombatTextControls(optFCT, -4)
+    optFCT:Hide()
+
+    local obBars, obFCT
+    local function SwitchOptTab(which)
+        if which == "FCT" then
+            optBars:Hide(); optFCT:Show()
+            obBars:Enable(); obFCT:Disable()
+        else
+            optFCT:Hide(); optBars:Show()
+            obFCT:Enable(); obBars:Disable()
+        end
     end
 
-    local openDemoBtn = CreateBtn(opt, "Live-Vorschau-Fenster öffnen (/fb)", 240, 26, function()
+    obBars = CreateBtn(opt, "HP-Balken", 140, 24, function() SwitchOptTab("BARS") end)
+    obBars:SetPoint("TOPLEFT", 16, -54)
+
+    obFCT = CreateBtn(opt, "Combat-Text", 140, 24, function() SwitchOptTab("FCT") end)
+    obFCT:SetPoint("LEFT", obBars, "RIGHT", 8, 0)
+
+    local openDemoBtn = CreateBtn(opt, "Live-Vorschau öffnen (/fb)", 190, 24, function()
         NS:ToggleConfigUI()
     end)
-    openDemoBtn:SetPoint("TOPLEFT", 18, -420)
+    openDemoBtn:SetPoint("LEFT", obFCT, "RIGHT", 16, 0)
+    SwitchOptTab("BARS")
 
     opt:SetScript("OnShow", function()
         NS:SyncAllOptionControls()
@@ -686,13 +860,11 @@ function NS:InitMinimapButton()
     btn:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     btn:RegisterForDrag("LeftButton")
 
-    -- Dark circular background
     local bg = btn:CreateTexture(nil, "BACKGROUND")
     bg:SetSize(20, 20)
     bg:SetPoint("CENTER", 0, 1)
     bg:SetColorTexture(0.06, 0.08, 0.12, 0.92)
 
-    -- ForeverBars Icon inside Minimap rim
     local icon = btn:CreateTexture(nil, "ARTWORK")
     icon:SetSize(18, 18)
     icon:SetPoint("CENTER", 0, 1)
@@ -705,7 +877,6 @@ function NS:InitMinimapButton()
     end
     btn.icon = icon
 
-    -- Classic Blizzard circular Minimap border & hover highlight
     local border = btn:CreateTexture(nil, "OVERLAY")
     border:SetSize(53, 53)
     border:SetPoint("TOPLEFT", 0, 0)
@@ -744,8 +915,9 @@ function NS:InitMinimapButton()
 
     btn:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-        GameTooltip:AddLine("|cff44ccffForeverBars|r v" .. (NS.VERSION or "1.0.0"))
+        GameTooltip:AddLine("|cff44ccffForeverBars|r v" .. (NS.VERSION or "1.2.0"))
         GameTooltip:AddLine("Staffelung: " .. FindLabel(NS.TICK_MODES, (NS.db and NS.db.tickMode) or "AUTO"), 0.9, 0.9, 0.9)
+        GameTooltip:AddLine("Combat-Text: " .. ((NS.db and NS.db.fctEnabled ~= false) and "|cff55ff55AN|r" or "|cffff5555AUS|r"), 0.9, 0.9, 0.9)
         GameTooltip:AddLine(" ")
         GameTooltip:AddLine("Linksklick: Live-Vorschau & Schnellmenü", 0.55, 0.90, 1.0)
         GameTooltip:AddLine("Rechtsklick: WoW-Optionen öffnen", 0.55, 0.90, 1.0)

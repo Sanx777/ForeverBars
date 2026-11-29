@@ -10,6 +10,7 @@ Erweitert die Namensplaketten (`V` / `Shift+V`) in **World of Warcraft: Forever*
 - **Schwimmendes Ende & Schadens-Nachlauf:** 6-Frame-Flüssigkeitswelle am rechten Rand der HP-Bar (Position & Breite manuell justierbar, bei 100 % HP automatisch deaktiviert) + weich nachgleitender Schadens-Balken — passt sich automatisch der Einheitenfarbe an (**Rot** feindlich, **Gelb** neutral, **Hellblau** Gruppe, **Grün** freundlich, **Grau** getapped).
 - **Armor-Shred-Effekt:** Zerrissene/rissige HP-Bar + zersplittertes Schild-Icon bei Rüstungs-Debuffs (*Rüstung zerreißen / Sunder Armor*, *Rüstung schwächen / Expose Armor*, *Feenfeuer / Faerie Fire*, *Fluch der Tollkühnheit* u. a.).
 - **Crit-Wackeln & Tod-Zerspringen:** Bei kritischen Treffern wackelt die Anzeige kurz und blitzt golden auf; beim Tod eines Gegners zerspringt die HP-Bar in 12 fliegende Splitter mit Schwerkraft-Animation.
+- **Satisfying Floating Combat-Text:** Wuchtige Schadenszahlen mit elastischem Pop-In-Overshoot, Zauberschul-Farben (Feuer, Frost, Schatten, Arkan, Heilig, Natur, Physisch), wählbarer Flugbahn (*Springbrunnen-Bogen*, *Klassisch*, *Radial-Explosion*), 4 Schriftarten, goldenem **Starburst-Lichtblitz** hinter Crits und optionalem Crit-Sound.
 - **Einstellungen & Minimap-Icon:** Vollständig integriert unter **ESC → Optionen → AddOns → ForeverBars**, über das verschiebbare **Minimap-Icon** oben rechts sowie über **`/fb`** (inkl. interaktiver Live-Vorschau).
 
 ## Installation
@@ -23,7 +24,7 @@ Erweitert die Namensplaketten (`V` / `Shift+V`) in **World of Warcraft: Forever*
    ```
 
 ### Option B: Manuell per fertiger Release-ZIP (ohne Umbenennen)
-1. Lade unter [**Releases**](https://github.com/Sanx777/ForeverBars/releases/latest) die aktuelle **`ForeverBars-v1.1.0.zip`** herunter.
+1. Lade unter [**Releases**](https://github.com/Sanx777/ForeverBars/releases/latest) die aktuelle **`ForeverBars-v1.2.0.zip`** herunter.
 2. Entpacke den Ordner `ForeverBars` direkt nach:
    ```text
    World of Warcraft\_forever_\Interface\AddOns\

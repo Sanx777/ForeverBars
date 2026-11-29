@@ -1,7 +1,7 @@
 local ADDON_NAME, NS = ...
 _G.ForeverBars = NS
 
-NS.VERSION = "1.1.0"
+NS.VERSION = "1.2.0"
 NS.MEDIA_PATH = "Interface\\AddOns\\" .. ADDON_NAME .. "\\Media\\"
 
 -- =========================================================
@@ -56,8 +56,30 @@ local DEFAULTS = {
     critShake = true,
     deathShatter = true,   -- HP-Bar zerspringt beim Tod des Gegners
 
+    -- Satisfying Floating Combat Text
+    fctEnabled = true,
+    fctStyle = "FOUNTAIN", -- "FOUNTAIN" | "RISING" | "EXPLODE"
+    fctFont = "SKURRI",    -- "SKURRI" | "FRIZ" | "ARIAL" | "MORPHEUS"
+    fctScale = 1.0,        -- 0.7 .. 1.8
+    fctCritGlow = true,    -- Goldener Starburst-Blitz hinter Crits
+    fctCritSound = false,  -- Optionaler knackiger Crit-Sound
+    fctHideBlizzard = true,-- Blendet doppelte Standard-WoW-Schadenszahlen aus
+
     showMinimap = true,
     minimapAngle = 210,
+}
+
+NS.FCT_STYLES = {
+    { key = "FOUNTAIN", label = "Springbrunnen-Bogen (Diablo/LoL)" },
+    { key = "RISING",   label = "Klassisch aufsteigend" },
+    { key = "EXPLODE",  label = "Radial-Explosion (Arcade)" },
+}
+
+NS.FCT_FONTS = {
+    { key = "SKURRI",   label = "Skurri (Wuchtig)",    path = "Fonts\\skurri.ttf" },
+    { key = "FRIZ",     label = "Friz (WoW Klassisch)", path = "Fonts\\FRIZQT__.TTF" },
+    { key = "ARIAL",    label = "Arial (Modern)",      path = "Fonts\\ARIALN.TTF" },
+    { key = "MORPHEUS", label = "Morpheus (RPG)",      path = "Fonts\\MORPHEUS.TTF" },
 }
 
 NS.TICK_MODES = {
@@ -306,6 +328,9 @@ initFrame:SetScript("OnEvent", function(_, event, arg1)
 
         if NS.InitNameplates then
             NS:InitNameplates()
+        end
+        if NS.InitCombatText then
+            NS:InitCombatText()
         end
         if NS.InitConfigUI then
             NS:InitConfigUI()

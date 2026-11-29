@@ -1,9 +1,9 @@
 ## Interface: 16001
 ## Title: ForeverBars |cFF44CCFF[LoL Nameplates]|r
-## Notes: Adds HP numbers, LoL-style segmented health ticks, sky-blue party bars, swimming crimson wave edge, armor-shred cracks, and crit shake to WoW Forever nameplates.
-## Notes-deDE: Erweitert Namensplaketten (V) um HP-Zahlen, LoL-Staffelung, hellblaue Gruppenbalken, schwimmendes rotes Ende, Rüstungsbruch-Risse und Crit-Wackeln.
+## Notes: Adds HP numbers, LoL-style segmented health ticks, sky-blue party bars, swimming wave edge, armor-shred cracks, crit shake, death shatter, and satisfying floating combat text to WoW Forever.
+## Notes-deDE: Erweitert Namensplaketten (V) um HP-Zahlen, LoL-Staffelung, hellblaue Gruppenbalken, Wellen-Kante, Rüstungsbruch-Risse, Crit-Wackeln, Tod-Zerspringen und wuchtigen Combat-Text.
 ## Author: Antigravity
-## Version: 1.1.0
+## Version: 1.2.0
 ## Category: Unit Frames
 ## Category-deDE: Einheitenfenster
 ## SavedVariables: ForeverBarsDB
@@ -11,4 +11,5 @@
 
 Core.lua
 Nameplates.lua
+CombatText.lua
 Config.lua
