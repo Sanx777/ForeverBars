@@ -17,8 +17,14 @@ NS.WAVE_FRAMES = WAVE_FRAMES
 
 local SHATTER_TEX = NS.MEDIA_PATH .. "armor_shatter.tga"
 local SHATTER_ICON = NS.MEDIA_PATH .. "shatter_icon.tga"
+local SHARD_TEXTURES = {
+    NS.MEDIA_PATH .. "shard_1.tga",
+    NS.MEDIA_PATH .. "shard_2.tga",
+    NS.MEDIA_PATH .. "shard_3.tga",
+}
 NS.SHATTER_TEX = SHATTER_TEX
 NS.SHATTER_ICON = SHATTER_ICON
+NS.SHARD_TEXTURES = SHARD_TEXTURES
 
 local MAX_POOL_TICKS = 26
 
@@ -290,6 +296,147 @@ local function GetUnitWaveAndTrailColors(unit, isParty, healthBar)
     return 1.00, 0.20, 0.18, 1.00, 0.45, 0.28
 end
 
+local function ApplyWaveAnchor(ov)
+    if not ov or not ov.waveTex then
+        return
+    end
+    local offsetX = (NS.db and NS.db.waveOffsetX) or 11
+    local anchorTarget = ov.fillTex or ov
+    ov.waveTex:ClearAllPoints()
+    ov.waveTex:SetPoint("TOPRIGHT", anchorTarget, "TOPRIGHT", offsetX, 0)
+    ov.waveTex:SetPoint("BOTTOMRIGHT", anchorTarget, "BOTTOMRIGHT", offsetX, 0)
+end
+
+-- =========================================================
+-- Standalone Death-Shatter Particle Pool (Lives on UIParent!)
+-- =========================================================
+
+local activeShatterBursts = {}
+local freeShatterBursts = {}
+local SHARD_COUNT = 12
+local SHATTER_DURATION = 0.68
+
+local function GetOrCreateShatterBurst()
+    local burst = table.remove(freeShatterBursts)
+    if burst then
+        return burst
+    end
+
+    burst = CreateFrame("Frame", nil, UIParent)
+    burst:SetFrameStrata("HIGH")
+    burst:SetFrameLevel(20)
+    burst:EnableMouse(false)
+    burst:SetSize(200, 120)
+
+    local flash = burst:CreateTexture(nil, "OVERLAY", nil, 5)
+    flash:SetPoint("CENTER", burst, "CENTER", 0, 0)
+    flash:SetColorTexture(1.0, 0.94, 0.72, 0.95)
+    burst.flash = flash
+
+    burst.shards = {}
+    for i = 1, SHARD_COUNT do
+        local tex = burst:CreateTexture(nil, "OVERLAY", nil, 3)
+        SetCrispTexture(tex, SHARD_TEXTURES[((i - 1) % #SHARD_TEXTURES) + 1])
+        burst.shards[i] = {
+            tex = tex,
+            x = 0, y = 0,
+            vx = 0, vy = 0,
+            rot = 0, vrot = 0,
+            size = 10,
+        }
+    end
+
+    burst:Hide()
+    return burst
+end
+
+function NS:SpawnBarShatterEffect(cx, cy, barW, barH, r, g, b)
+    if not self.db or not self.db.deathShatter then
+        return
+    end
+    if not cx or not cy or not barW or barW < 10 then
+        return
+    end
+
+    local burst = GetOrCreateShatterBurst()
+    burst.elapsed = 0
+    burst.duration = SHATTER_DURATION
+    burst.barW = barW
+    burst.barH = math.max(8, barH or 12)
+
+    burst:ClearAllPoints()
+    burst:SetPoint("CENTER", UIParent, "BOTTOMLEFT", cx, cy)
+    burst:SetSize(barW + 120, burst.barH + 140)
+
+    burst.flash:SetSize(barW + 8, burst.barH + 6)
+    burst.flash:SetColorTexture(1.0, 0.95, 0.78, 0.95)
+    burst.flash:Show()
+
+    local cr, cg, cb = r or 0.95, g or 0.20, b or 0.18
+    for i = 1, SHARD_COUNT do
+        local s = burst.shards[i]
+        local frac = ((i - 0.5) / SHARD_COUNT) - 0.5 -- -0.5 .. +0.5 along the bar
+        s.x = frac * barW
+        s.y = (math.random() - 0.5) * (burst.barH * 0.6)
+        -- Fan outward horizontally from bar center + burst upward with random spread
+        s.vx = (frac * 175) + (math.random() - 0.5) * 95
+        s.vy = 65 + math.random() * 115
+        s.rot = math.random() * 6.28
+        s.vrot = (math.random() - 0.5) * 14.0
+        s.size = math.max(7, math.min(18, (burst.barH * 0.72) + math.random() * 5))
+
+        s.tex:SetSize(s.size, s.size)
+        -- Slight per-shard brightness variance so pieces pop like shattered glass
+        local tint = 0.85 + math.random() * 0.30
+        s.tex:SetVertexColor(math.min(1, cr * tint), math.min(1, cg * tint), math.min(1, cb * tint), 1.0)
+        pcall(s.tex.SetRotation, s.tex, s.rot)
+        s.tex:ClearAllPoints()
+        s.tex:SetPoint("CENTER", burst, "CENTER", s.x, s.y)
+        s.tex:Show()
+    end
+
+    burst:Show()
+    table.insert(activeShatterBursts, burst)
+end
+
+local function CaptureBarScreenRect(ov)
+    if not ov or not ov.healthBar or IsObjForbidden(ov.healthBar) then
+        return nil
+    end
+    local okC, bx, by = pcall(ov.healthBar.GetCenter, ov.healthBar)
+    local okW, bw = pcall(ov.healthBar.GetWidth, ov.healthBar)
+    local okH, bh = pcall(ov.healthBar.GetHeight, ov.healthBar)
+    local okS, bScale = pcall(ov.healthBar.GetEffectiveScale, ov.healthBar)
+    local uiScale = UIParent and UIParent:GetEffectiveScale() or 1
+
+    bx = okC and SafeNumber(bx) or nil
+    by = okC and SafeNumber(by) or nil
+    bw = okW and SafeNumber(bw) or nil
+    bh = okH and SafeNumber(bh) or nil
+    bScale = okS and SafeNumber(bScale) or uiScale
+
+    if bx and by and bw and bh and bw > 8 and uiScale > 0 then
+        local ratio = bScale / uiScale
+        ov.lastScreenX = bx * ratio
+        ov.lastScreenY = by * ratio
+        ov.lastBarW = bw * ratio
+        ov.lastBarH = bh * ratio
+        return ov.lastScreenX, ov.lastScreenY, ov.lastBarW, ov.lastBarH
+    end
+    return ov.lastScreenX, ov.lastScreenY, ov.lastBarW, ov.lastBarH
+end
+
+function NS:TriggerDeathShatterForOverlay(ov)
+    if not ov or ov.deathShattered or not self.db or not self.db.deathShatter then
+        return
+    end
+    ov.deathShattered = true
+    local cx, cy, bw, bh = CaptureBarScreenRect(ov)
+    if cx and cy and bw then
+        self:SpawnBarShatterEffect(cx, cy, bw, bh, ov.lastColorR, ov.lastColorG, ov.lastColorB)
+    end
+end
+
 function NS:UpdateOverlayHealth(ov, unit)
     if not ov or not unit or not self.db then
         return
@@ -357,11 +504,29 @@ function NS:UpdateOverlayHealth(ov, unit)
 
     -- Update swimming wave & trailing damage bar color to match unit reaction (Red / Yellow / Sky-Blue / Green / Grey)
     local wr, wg, wb, tr, tg, tb = GetUnitWaveAndTrailColors(unit, isParty, ov.healthBar)
+    ov.lastColorR, ov.lastColorG, ov.lastColorB = wr, wg, wb
     ov.trailBar:SetColorTexture(tr, tg, tb, 0.58)
+    ApplyWaveAnchor(ov)
+
+    -- Check death transition for Death-Shatter explosion!
+    local okDead, isDead = pcall(UnitIsDeadOrGhost, unit)
+    local deadNow = (okDead and SafeBool(isDead)) or (hp ~= nil and hp <= 0)
+    if deadNow then
+        if ov.wasAlive and not ov.deathShattered then
+            self:TriggerDeathShatterForOverlay(ov)
+        end
+        ov.wasAlive = false
+    else
+        ov.wasAlive = true
+        ov.deathShattered = false
+        CaptureBarScreenRect(ov)
+    end
 
     if self.db.liquidWave then
-        local hideAtZeroOrFull = (ov.curRatio ~= nil) and (ov.curRatio <= 0.01 or ov.curRatio >= 0.995)
-        if hideAtZeroOrFull then
+        local isFull = (hp ~= nil and maxHp ~= nil and hp >= maxHp) or (ov.curRatio ~= nil and ov.curRatio >= 0.999)
+        local isZero = deadNow or (ov.curRatio ~= nil and ov.curRatio <= 0.005)
+        local hideUnknown = (self.db.hideWaveAtFull ~= false) and (ov.curRatio == nil)
+        if isZero or (self.db.hideWaveAtFull ~= false and isFull) or hideUnknown then
             ov.waveTex:Hide()
         else
             ov.waveTex:SetVertexColor(wr, wg, wb, 0.95)
@@ -411,7 +576,11 @@ function NS:AttachToNameplate(unit)
     ov.unit = unit
     ov.curRatio = nil
     ov.trailRatio = nil
+    ov.trailHold = 0
     ov.shakeTime = 0
+    ov.wasAlive = false
+    ov.deathShattered = false
+    ov.lastScreenX, ov.lastScreenY, ov.lastBarW, ov.lastBarH = nil, nil, nil, nil
     ov:ClearAllPoints()
     ov:SetAllPoints(healthBar)
     ov:Show()
@@ -428,8 +597,18 @@ function NS:DetachFromNameplate(unit)
     end
     local ov = activeOverlays[unit]
     if ov then
+        -- Catch mobs that died in the exact frame Blizzard removed their nameplate
+        if ov.wasAlive and not ov.deathShattered then
+            local okDead, isDead = pcall(UnitIsDeadOrGhost, unit)
+            local okHp, rawHp = pcall(UnitHealth, unit)
+            local hpVal = okHp and SafeNumber(rawHp) or nil
+            if (okDead and SafeBool(isDead)) or (hpVal ~= nil and hpVal <= 0) then
+                self:TriggerDeathShatterForOverlay(ov)
+            end
+        end
         ov.unit = nil
         ov.shakeTime = 0
+        ov.wasAlive = false
         ov:Hide()
         activeOverlays[unit] = nil
     end
@@ -458,13 +637,14 @@ local function TickOverlayAnimations(ov, elapsed)
             ov.lastWaveIdx = idx
             SetCrispTexture(ov.waveTex, WAVE_FRAMES[idx])
         end
-        local baseW = 32
+        local desiredW = (NS.db and NS.db.waveWidth) or 32
+        local baseW = desiredW
         if ov.curRatio and ov.healthBar then
             local fillPx = (ov.healthBar:GetWidth() or 120) * ov.curRatio
-            baseW = math.max(12, math.min(34, fillPx * 0.65))
+            baseW = math.max(10, math.min(desiredW, fillPx * 0.72))
         end
-        local breathe = baseW + math.sin(ov.waveClock * 5.0) * 4.0
-        ov.waveTex:SetWidth(math.max(10, breathe))
+        local breathe = baseW + math.sin(ov.waveClock * 5.0) * math.min(4.0, baseW * 0.14)
+        ov.waveTex:SetWidth(math.max(8, breathe))
     end
 
     -- 2. Stretched Smooth Trailing Damage Bar (brief impact pause + smooth gradual drain)
@@ -588,6 +768,43 @@ function NS:InitNameplates()
         for _, ov in pairs(activeOverlays) do
             if ov:IsShown() then
                 TickOverlayAnimations(ov, elapsed)
+            end
+        end
+
+        -- Update active Death-Shatter shard bursts (physics + gravity + spin + fade)
+        for i = #activeShatterBursts, 1, -1 do
+            local burst = activeShatterBursts[i]
+            burst.elapsed = burst.elapsed + elapsed
+            if burst.elapsed >= burst.duration then
+                burst:Hide()
+                table.remove(activeShatterBursts, i)
+                table.insert(freeShatterBursts, burst)
+            else
+                local t = burst.elapsed
+                -- Quick white-gold shatter flash over first 0.14s
+                if t < 0.14 then
+                    burst.flash:SetAlpha(1.0 - (t / 0.14))
+                    burst.flash:Show()
+                else
+                    burst.flash:Hide()
+                end
+
+                local fadeAlpha = 1.0
+                if t > (burst.duration - 0.28) then
+                    fadeAlpha = math.max(0, (burst.duration - t) / 0.28)
+                end
+
+                for _, s in ipairs(burst.shards) do
+                    s.vy = s.vy - (460.0 * elapsed)
+                    s.x = s.x + (s.vx * elapsed)
+                    s.y = s.y + (s.vy * elapsed)
+                    s.rot = s.rot + (s.vrot * elapsed)
+
+                    s.tex:ClearAllPoints()
+                    s.tex:SetPoint("CENTER", burst, "CENTER", s.x, s.y)
+                    pcall(s.tex.SetRotation, s.tex, s.rot)
+                    s.tex:SetAlpha(fadeAlpha)
+                end
             end
         end
     end)

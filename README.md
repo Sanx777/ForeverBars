@@ -7,9 +7,9 @@ Erweitert die Namensplaketten (`V` / `Shift+V`) in **World of Warcraft: Forever*
 - **HP-Zahlen direkt in der Nameplate-HP-Bar:** Frei wählbares Format (*Zahl + Prozent*, *Nur Zahl*, *Aktuell / Max*, *Nur Prozent*) und einstellbare Schriftgröße.
 - **League-of-Legends-Staffelung:** Trennstriche mit hervorgehobenen Hauptstrichen — einstellbar auf **Auto (Smart)**, **10 %-Schritte**, **100er**, **500er**, **1000er** oder **Aus**.
 - **Hellblaue Gruppenmitglieder-Balken:** Färbt Gruppen- und Raidmitglieder (`Shift+V`) automatisch in Hellblau.
-- **Schwimmendes Ende & Schadens-Nachlauf:** 6-Frame-Flüssigkeitswelle am rechten Rand der HP-Bar + weich nachgleitender Schadens-Balken — passt sich automatisch der Einheitenfarbe an (**Rot** feindlich, **Gelb** neutral, **Hellblau** Gruppe, **Grün** freundlich, **Grau** getapped).
+- **Schwimmendes Ende & Schadens-Nachlauf:** 6-Frame-Flüssigkeitswelle am rechten Rand der HP-Bar (Position & Breite manuell justierbar, bei 100 % HP automatisch deaktiviert) + weich nachgleitender Schadens-Balken — passt sich automatisch der Einheitenfarbe an (**Rot** feindlich, **Gelb** neutral, **Hellblau** Gruppe, **Grün** freundlich, **Grau** getapped).
 - **Armor-Shred-Effekt:** Zerrissene/rissige HP-Bar + zersplittertes Schild-Icon bei Rüstungs-Debuffs (*Rüstung zerreißen / Sunder Armor*, *Rüstung schwächen / Expose Armor*, *Feenfeuer / Faerie Fire*, *Fluch der Tollkühnheit* u. a.).
-- **Crit-Wackeln:** Bei kritischen Treffern wackelt die Anzeige kurz und blitzt golden auf.
+- **Crit-Wackeln & Tod-Zerspringen:** Bei kritischen Treffern wackelt die Anzeige kurz und blitzt golden auf; beim Tod eines Gegners zerspringt die HP-Bar in 12 fliegende Splitter mit Schwerkraft-Animation.
 - **Einstellungen & Minimap-Icon:** Vollständig integriert unter **ESC → Optionen → AddOns → ForeverBars**, über das verschiebbare **Minimap-Icon** oben rechts sowie über **`/fb`** (inkl. interaktiver Live-Vorschau).
 
 ## Installation
@@ -23,7 +23,7 @@ Erweitert die Namensplaketten (`V` / `Shift+V`) in **World of Warcraft: Forever*
    ```
 
 ### Option B: Manuell per fertiger Release-ZIP (ohne Umbenennen)
-1. Lade unter [**Releases**](https://github.com/Sanx777/ForeverBars/releases/latest) die Datei **`ForeverBars-v1.0.0.zip`** herunter.
+1. Lade unter [**Releases**](https://github.com/Sanx777/ForeverBars/releases/latest) die aktuelle **`ForeverBars-v1.1.0.zip`** herunter.
 2. Entpacke den Ordner `ForeverBars` direkt nach:
    ```text
    World of Warcraft\_forever_\Interface\AddOns\

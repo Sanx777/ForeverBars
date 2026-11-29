@@ -1,7 +1,7 @@
 local ADDON_NAME, NS = ...
 _G.ForeverBars = NS
 
-NS.VERSION = "1.0.0"
+NS.VERSION = "1.1.0"
 NS.MEDIA_PATH = "Interface\\AddOns\\" .. ADDON_NAME .. "\\Media\\"
 
 -- =========================================================
@@ -49,8 +49,12 @@ local DEFAULTS = {
     tickMode = "AUTO",     -- "AUTO" | "PCT10" | "STEP100" | "STEP500" | "STEP1000" | "OFF"
     partyLightBlue = true,
     liquidWave = true,
+    hideWaveAtFull = true, -- Bei 100% HP komplett deaktivieren
+    waveOffsetX = 11,      -- Manuelle X-Position der Wellen-Animation (-24 .. +36)
+    waveWidth = 32,        -- Manuelle Breite der Wellen-Animation (12 .. 64)
     armorShatter = true,
     critShake = true,
+    deathShatter = true,   -- HP-Bar zerspringt beim Tod des Gegners
 
     showMinimap = true,
     minimapAngle = 210,

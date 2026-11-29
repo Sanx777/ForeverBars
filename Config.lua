@@ -71,7 +71,7 @@ function NS:InitConfigUI()
     end
 
     local panel = CreateFrame("Frame", "ForeverBarsConfigFrame", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
-    panel:SetSize(430, 500)
+    panel:SetSize(446, 592)
     panel:SetPoint("CENTER", UIParent, "CENTER", 0, 30)
     panel:SetFrameStrata("DIALOG")
     panel:SetClampedToScreen(true)
@@ -105,7 +105,7 @@ function NS:InitConfigUI()
 
     -- Live Interactive Preview Bar
     local prevBox = CreateFrame("Frame", nil, panel, BackdropTemplateMixin and "BackdropTemplate" or nil)
-    prevBox:SetSize(398, 128)
+    prevBox:SetSize(414, 134)
     prevBox:SetPoint("TOPLEFT", 16, -40)
     if prevBox.SetBackdrop then
         prevBox:SetBackdrop({
@@ -205,21 +205,34 @@ function NS:InitConfigUI()
         local h = barAnchor:GetHeight() - 2
 
         d.fill:SetWidth(math.max(1, w * ratio))
+        local wr, wg, wb
         if d.previewKind == "party" and self.db.partyLightBlue then
+            wr, wg, wb = 0.40, 0.85, 1.00
             d.fill:SetColorTexture(NS.PARTY_COLOR[1], NS.PARTY_COLOR[2], NS.PARTY_COLOR[3], 1.0)
-            d.wave:SetVertexColor(0.40, 0.85, 1.00, 0.95)
+            d.wave:SetVertexColor(wr, wg, wb, 0.95)
             d.trail:SetColorTexture(0.55, 0.90, 1.00, 0.58)
         elseif d.previewKind == "neutral" then
+            wr, wg, wb = 1.00, 0.90, 0.18
             d.fill:SetColorTexture(0.92, 0.78, 0.12, 1.0)
-            d.wave:SetVertexColor(1.00, 0.90, 0.18, 0.95)
+            d.wave:SetVertexColor(wr, wg, wb, 0.95)
             d.trail:SetColorTexture(1.00, 0.94, 0.45, 0.58)
         else
+            wr, wg, wb = 1.00, 0.22, 0.20
             d.fill:SetColorTexture(0.84, 0.14, 0.16, 1.0)
-            d.wave:SetVertexColor(1.00, 0.22, 0.20, 0.95)
+            d.wave:SetVertexColor(wr, wg, wb, 0.95)
             d.trail:SetColorTexture(1.00, 0.45, 0.28, 0.58)
         end
+        d.lastColorR, d.lastColorG, d.lastColorB = wr, wg, wb
 
-        if self.db.liquidWave and ratio < 0.995 then
+        -- Live wave manual X-offset & width
+        local offsetX = (self.db.waveOffsetX or 11)
+        d.wave:ClearAllPoints()
+        d.wave:SetPoint("TOPRIGHT", d.fill, "TOPRIGHT", offsetX, 0)
+        d.wave:SetPoint("BOTTOMRIGHT", d.fill, "BOTTOMRIGHT", offsetX, 0)
+
+        local isFull = (d.hp >= d.maxHp) or (ratio >= 0.999)
+        local isZero = (d.hp <= 0)
+        if self.db.liquidWave and not isZero and not (self.db.hideWaveAtFull ~= false and isFull) then
             d.wave:Show()
         else
             d.wave:Hide()
@@ -270,7 +283,8 @@ function NS:InitConfigUI()
             self.waveClock = self.waveClock + elapsed
             local idx = (math.floor(self.waveClock / 0.08) % #NS.WAVE_FRAMES) + 1
             self.wave:SetTexture(NS.WAVE_FRAMES[idx])
-            self.wave:SetWidth(38 + math.sin(self.waveClock * 5.0) * 5.0)
+            local baseW = (NS.db.waveWidth or 32)
+            self.wave:SetWidth(math.max(8, baseW + math.sin(self.waveClock * 5.0) * math.min(4.5, baseW * 0.14)))
         end
 
         local curRatio = self.hp / self.maxHp
@@ -310,7 +324,8 @@ function NS:InitConfigUI()
         end
     end)
 
-    local hitBtn = CreateBtn(prevBox, "Treffer -15%", 92, 22, function()
+    local hitBtn = CreateBtn(prevBox, "Treffer -15%", 78, 22, function()
+        if not demo:IsShown() then demo:Show() end
         demo.trailRatio = math.max(demo.trailRatio, demo.hp / demo.maxHp)
         demo.trailHold = 0.18
         demo.hp = math.max(120, demo.hp - math.floor(demo.maxHp * 0.15))
@@ -318,7 +333,8 @@ function NS:InitConfigUI()
     end)
     hitBtn:SetPoint("BOTTOMLEFT", 8, 34)
 
-    local critBtn = CreateBtn(prevBox, "CRIT! -28%", 90, 22, function()
+    local critBtn = CreateBtn(prevBox, "CRIT!", 58, 22, function()
+        if not demo:IsShown() then demo:Show() end
         demo.trailRatio = math.max(demo.trailRatio, demo.hp / demo.maxHp)
         demo.trailHold = 0.18
         demo.hp = math.max(120, demo.hp - math.floor(demo.maxHp * 0.28))
@@ -327,23 +343,48 @@ function NS:InitConfigUI()
         end
         NS:RefreshPreviewBar()
     end)
-    critBtn:SetPoint("LEFT", hitBtn, "RIGHT", 6, 0)
+    critBtn:SetPoint("LEFT", hitBtn, "RIGHT", 4, 0)
 
-    local shredBtn = CreateBtn(prevBox, "Armor Shred", 94, 22, function()
+    local shredBtn = CreateBtn(prevBox, "Armor", 62, 22, function()
+        if not demo:IsShown() then demo:Show() end
         demo.shattered = not demo.shattered
         NS:RefreshPreviewBar()
     end)
-    shredBtn:SetPoint("LEFT", critBtn, "RIGHT", 6, 0)
+    shredBtn:SetPoint("LEFT", critBtn, "RIGHT", 4, 0)
 
-    local resetBtn = CreateBtn(prevBox, "Reset 100%", 90, 22, function()
+    local killBtn = CreateBtn(prevBox, "Tod! (Zerspringt)", 112, 22, function()
+        local bx, by = barAnchor:GetCenter()
+        local bw, bh = barAnchor:GetWidth(), barAnchor:GetHeight()
+        local bScale = barAnchor:GetEffectiveScale()
+        local uiScale = UIParent:GetEffectiveScale()
+        if bx and by and uiScale > 0 and NS.SpawnBarShatterEffect then
+            local r = bScale / uiScale
+            NS:SpawnBarShatterEffect(bx * r, by * r, bw * r, bh * r, demo.lastColorR, demo.lastColorG, demo.lastColorB)
+        end
+        demo:Hide()
+        C_Timer.After(0.75, function()
+            if panel:IsShown() then
+                demo.hp = demo.maxHp
+                demo.trailRatio = 1.0
+                demo.shattered = false
+                demo:Show()
+                NS:RefreshPreviewBar()
+            end
+        end)
+    end)
+    killBtn:SetPoint("LEFT", shredBtn, "RIGHT", 4, 0)
+
+    local resetBtn = CreateBtn(prevBox, "Reset", 68, 22, function()
         demo.hp = demo.maxHp
         demo.trailRatio = 1.0
         demo.shattered = false
+        demo:Show()
         NS:RefreshPreviewBar()
     end)
-    resetBtn:SetPoint("LEFT", shredBtn, "RIGHT", 6, 0)
+    resetBtn:SetPoint("LEFT", killBtn, "RIGHT", 4, 0)
 
-    local partyBtn = CreateBtn(prevBox, "Wechseln: Gegner (Rot) / Neutral (Gelb) / Gruppe (Hellblau)", 382, 20, function()
+    local partyBtn = CreateBtn(prevBox, "Wechseln: Gegner (Rot) / Neutral (Gelb) / Gruppe (Hellblau)", 398, 20, function()
+        if not demo:IsShown() then demo:Show() end
         if demo.previewKind == "hostile" then
             demo.previewKind = "neutral"
         elseif demo.previewKind == "neutral" then
@@ -413,27 +454,89 @@ function NS:InitConfigUI()
         end)
         fPlus:SetPoint("LEFT", fontVal, "RIGHT", 4, 0)
 
-        CreateCheckbox(container, "HP-Zahlen auf Namensplaketten anzeigen", 14, startY - 92,
+        -- Manual Wave X-Position & Width controls
+        local posLabel = container:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        posLabel:SetPoint("TOPLEFT", 18, startY - 90)
+        posLabel:SetText("Welle Pos (X):")
+
+        local posLeft = CreateBtn(container, "<-", 30, 22, function()
+            NS.db.waveOffsetX = math.max(-24, (NS.db.waveOffsetX or 11) - 2)
+            NS:RefreshAllNameplates()
+            NS:SyncAllOptionControls()
+        end)
+        posLeft:SetPoint("LEFT", posLabel, "RIGHT", 14, 0)
+
+        local posVal = container:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        posVal:SetSize(46, 20)
+        posVal:SetPoint("LEFT", posLeft, "RIGHT", 2, 0)
+        posVal:SetJustifyH("CENTER")
+        table.insert(syncedControls, function()
+            local v = NS.db.waveOffsetX or 11
+            posVal:SetText(string.format("%+d px", v))
+        end)
+
+        local posRight = CreateBtn(container, "->", 30, 22, function()
+            NS.db.waveOffsetX = math.min(36, (NS.db.waveOffsetX or 11) + 2)
+            NS:RefreshAllNameplates()
+            NS:SyncAllOptionControls()
+        end)
+        posRight:SetPoint("LEFT", posVal, "RIGHT", 2, 0)
+
+        local widthLabel = container:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        widthLabel:SetPoint("LEFT", posRight, "RIGHT", 12, 0)
+        widthLabel:SetText("Breite:")
+
+        local wMinus = CreateBtn(container, "-", 24, 22, function()
+            NS.db.waveWidth = math.max(12, (NS.db.waveWidth or 32) - 4)
+            NS:RefreshAllNameplates()
+            NS:SyncAllOptionControls()
+        end)
+        wMinus:SetPoint("LEFT", widthLabel, "RIGHT", 6, 0)
+
+        local wVal = container:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        wVal:SetSize(40, 20)
+        wVal:SetPoint("LEFT", wMinus, "RIGHT", 2, 0)
+        wVal:SetJustifyH("CENTER")
+        table.insert(syncedControls, function()
+            wVal:SetText((NS.db.waveWidth or 32) .. "px")
+        end)
+
+        local wPlus = CreateBtn(container, "+", 24, 22, function()
+            NS.db.waveWidth = math.min(64, (NS.db.waveWidth or 32) + 4)
+            NS:RefreshAllNameplates()
+            NS:SyncAllOptionControls()
+        end)
+        wPlus:SetPoint("LEFT", wVal, "RIGHT", 2, 0)
+
+        CreateCheckbox(container, "HP-Zahlen auf Namensplaketten anzeigen", 14, startY - 122,
             function() return NS.db.showHealthText end,
             function(v) NS.db.showHealthText = v end
         )
-        CreateCheckbox(container, "Gruppenmitglieder-HP-Bar in Hellblau färben (Shift+V)", 14, startY - 118,
+        CreateCheckbox(container, "Gruppenmitglieder-HP-Bar in Hellblau färben (Shift+V)", 14, startY - 148,
             function() return NS.db.partyLightBlue end,
             function(v) NS.db.partyLightBlue = v end
         )
-        CreateCheckbox(container, "Schwimmendes Balken-Ende + Schadens-Nachlauf", 14, startY - 144,
+        CreateCheckbox(container, "Schwimmendes Balken-Ende + Schadens-Nachlauf", 14, startY - 174,
             function() return NS.db.liquidWave end,
             function(v) NS.db.liquidWave = v end
         )
-        CreateCheckbox(container, "Zerrissene Bar + Riss-Schild bei Armor-Shred", 14, startY - 170,
+        CreateCheckbox(container, "Wellen-Animation bei 100% HP deaktivieren", 32, startY - 200,
+            function() return NS.db.hideWaveAtFull ~= false end,
+            function(v) NS.db.hideWaveAtFull = v end
+        )
+        CreateCheckbox(container, "Zerrissene Bar + Riss-Schild bei Armor-Shred", 14, startY - 226,
             function() return NS.db.armorShatter end,
             function(v) NS.db.armorShatter = v end
         )
-        CreateCheckbox(container, "HP-Bar wackelt & blitzt auf bei kritischen Treffern (Crit)", 14, startY - 196,
+        CreateCheckbox(container, "HP-Bar wackelt & blitzt auf bei kritischen Treffern (Crit)", 14, startY - 252,
             function() return NS.db.critShake end,
             function(v) NS.db.critShake = v end
         )
-        CreateCheckbox(container, "Minimap-Icon oben rechts an der Karte anzeigen", 14, startY - 222,
+        CreateCheckbox(container, "HP-Bar zerspringt in Splitter beim Tod des Gegners", 14, startY - 278,
+            function() return NS.db.deathShatter ~= false end,
+            function(v) NS.db.deathShatter = v end
+        )
+        CreateCheckbox(container, "Minimap-Icon oben rechts an der Karte anzeigen", 14, startY - 304,
             function() return NS.db.showMinimap end,
             function(v)
                 NS.db.showMinimap = v
@@ -445,7 +548,7 @@ function NS:InitConfigUI()
     end
     self._BuildSettingsControls = BuildSettingsControls
 
-    BuildSettingsControls(panel, -184)
+    BuildSettingsControls(panel, -190)
 
     local hint = panel:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     hint:SetPoint("BOTTOMLEFT", 16, 12)
@@ -500,7 +603,7 @@ function NS:InitBlizzardOptions()
     local openDemoBtn = CreateBtn(opt, "Live-Vorschau-Fenster öffnen (/fb)", 240, 26, function()
         NS:ToggleConfigUI()
     end)
-    openDemoBtn:SetPoint("TOPLEFT", 18, -338)
+    openDemoBtn:SetPoint("TOPLEFT", 18, -420)
 
     opt:SetScript("OnShow", function()
         NS:SyncAllOptionControls()
