@@ -437,6 +437,55 @@ function NS:TriggerDeathShatterForOverlay(ov)
     end
 end
 
+local function GetVisualFillRatio(ov)
+    if not ov or not ov.healthBar or IsObjForbidden(ov.healthBar) then
+        return nil
+    end
+    local okW, barW = pcall(ov.healthBar.GetWidth, ov.healthBar)
+    barW = okW and SafeNumber(barW) or nil
+    if not barW or barW <= 4 then
+        return nil
+    end
+    if ov.fillTex and not IsObjForbidden(ov.fillTex) then
+        local okFW, fillW = pcall(ov.fillTex.GetWidth, ov.fillTex)
+        fillW = okFW and SafeNumber(fillW) or nil
+        if fillW then
+            return math.max(0, math.min(1, fillW / barW))
+        end
+    end
+    return nil
+end
+
+local function ShouldShowWave(ov)
+    if not NS.db or not NS.db.liquidWave then
+        return false
+    end
+    if ov.wasAlive == false and ov.deathShattered then
+        return false
+    end
+    local ratio = ov.curRatio
+    if ratio == nil then
+        ratio = GetVisualFillRatio(ov)
+    end
+    if ratio ~= nil then
+        if ratio <= 0.005 then
+            return false
+        end
+        if (NS.db.hideWaveAtFull ~= false) and ratio >= 0.992 then
+            return false
+        end
+        return true
+    end
+    -- Fallback when both UnitHealth and fillTex width are restricted: hide out of combat, show in combat
+    if NS.db.hideWaveAtFull ~= false and ov.unit and not IsSecret(ov.unit) then
+        local okC, inCombat = pcall(UnitAffectingCombat, ov.unit)
+        if okC and not SafeBool(inCombat) then
+            return false
+        end
+    end
+    return true
+end
+
 function NS:UpdateOverlayHealth(ov, unit)
     if not ov or not unit or not self.db then
         return
@@ -522,16 +571,9 @@ function NS:UpdateOverlayHealth(ov, unit)
         CaptureBarScreenRect(ov)
     end
 
-    if self.db.liquidWave then
-        local isFull = (hp ~= nil and maxHp ~= nil and hp >= maxHp) or (ov.curRatio ~= nil and ov.curRatio >= 0.999)
-        local isZero = deadNow or (ov.curRatio ~= nil and ov.curRatio <= 0.005)
-        local hideUnknown = (self.db.hideWaveAtFull ~= false) and (ov.curRatio == nil)
-        if isZero or (self.db.hideWaveAtFull ~= false and isFull) or hideUnknown then
-            ov.waveTex:Hide()
-        else
-            ov.waveTex:SetVertexColor(wr, wg, wb, 0.95)
-            ov.waveTex:Show()
-        end
+    if ShouldShowWave(ov) and not deadNow then
+        ov.waveTex:SetVertexColor(wr, wg, wb, 0.95)
+        ov.waveTex:Show()
     else
         ov.waveTex:Hide()
     end
@@ -575,6 +617,7 @@ function NS:AttachToNameplate(unit)
     local ov = GetOrCreateOverlay(healthBar)
     ov.unit = unit
     ov.curRatio = nil
+    ov.lastVisualRatio = nil
     ov.trailRatio = nil
     ov.trailHold = 0
     ov.shakeTime = 0
@@ -629,8 +672,26 @@ end
 -- =========================================================
 
 local function TickOverlayAnimations(ov, elapsed)
-    -- 1. Stretched Liquid Wave Edge animation (6 silky frames + gentle breathing stretch)
-    if NS.db and NS.db.liquidWave and ov.waveTex:IsShown() then
+    local liveRatio = ov.curRatio or GetVisualFillRatio(ov)
+
+    -- Track trailing damage even if UnitHealth was secret by reading Blizzard's visual fill ratio
+    if liveRatio ~= nil and ov.curRatio == nil then
+        if ov.lastVisualRatio and liveRatio < ov.lastVisualRatio - 0.004 then
+            ov.trailRatio = math.max(ov.trailRatio or ov.lastVisualRatio, ov.lastVisualRatio)
+            ov.trailHold = 0.18
+        elseif not ov.trailRatio or liveRatio >= ov.trailRatio then
+            ov.trailRatio = liveRatio
+            ov.trailHold = 0
+        end
+        ov.lastVisualRatio = liveRatio
+    end
+
+    -- 1. Stretched Liquid Wave Edge animation (live visibility check handles 100% -> <100% transitions even with Secret Values!)
+    if ShouldShowWave(ov) then
+        if not ov.waveTex:IsShown() then
+            ov.waveTex:SetVertexColor(ov.lastColorR or 1, ov.lastColorG or 0.2, ov.lastColorB or 0.2, 0.95)
+            ov.waveTex:Show()
+        end
         ov.waveClock = (ov.waveClock or 0) + elapsed
         local idx = (math.floor(ov.waveClock / 0.08) % #WAVE_FRAMES) + 1
         if ov.lastWaveIdx ~= idx then
@@ -639,22 +700,24 @@ local function TickOverlayAnimations(ov, elapsed)
         end
         local desiredW = (NS.db and NS.db.waveWidth) or 32
         local baseW = desiredW
-        if ov.curRatio and ov.healthBar then
-            local fillPx = (ov.healthBar:GetWidth() or 120) * ov.curRatio
+        if liveRatio and ov.healthBar then
+            local fillPx = (ov.healthBar:GetWidth() or 120) * liveRatio
             baseW = math.max(10, math.min(desiredW, fillPx * 0.72))
         end
         local breathe = baseW + math.sin(ov.waveClock * 5.0) * math.min(4.0, baseW * 0.14)
         ov.waveTex:SetWidth(math.max(8, breathe))
+    elseif ov.waveTex:IsShown() then
+        ov.waveTex:Hide()
     end
 
     -- 2. Stretched Smooth Trailing Damage Bar (brief impact pause + smooth gradual drain)
-    if NS.db and NS.db.liquidWave and ov.curRatio and ov.trailRatio and ov.trailRatio > ov.curRatio + 0.003 then
+    if NS.db and NS.db.liquidWave and liveRatio and ov.trailRatio and ov.trailRatio > liveRatio + 0.003 then
         if ov.trailHold and ov.trailHold > 0 then
             ov.trailHold = ov.trailHold - elapsed
         else
-            local diff = ov.trailRatio - ov.curRatio
+            local diff = ov.trailRatio - liveRatio
             local drainSpeed = math.max(0.18, diff * 1.45)
-            ov.trailRatio = math.max(ov.curRatio, ov.trailRatio - elapsed * drainSpeed)
+            ov.trailRatio = math.max(liveRatio, ov.trailRatio - elapsed * drainSpeed)
         end
         local w = ov.healthBar and ov.healthBar:GetWidth() or 0
         if w > 0 then
