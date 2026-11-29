@@ -1,0 +1,370 @@
+local ADDON_NAME, NS = ...
+_G.ForeverBars = NS
+
+NS.VERSION = "1.0.0"
+NS.MEDIA_PATH = "Interface\\AddOns\\" .. ADDON_NAME .. "\\Media\\"
+
+-- =========================================================
+-- Secret-Value Safe Helpers (WoW Forever 16001 / 12.0+)
+-- =========================================================
+
+local function IsSecret(val)
+    return (issecretvalue ~= nil) and issecretvalue(val)
+end
+NS.IsSecret = IsSecret
+
+local function SafeBool(val)
+    if IsSecret(val) then
+        return false
+    end
+    return val == true
+end
+NS.SafeBool = SafeBool
+
+local function SafeString(val)
+    if IsSecret(val) or type(val) ~= "string" or val == "" then
+        return nil
+    end
+    return val
+end
+NS.SafeString = SafeString
+
+local function SafeNumber(val)
+    if IsSecret(val) or type(val) ~= "number" then
+        return nil
+    end
+    return val
+end
+NS.SafeNumber = SafeNumber
+
+-- =========================================================
+-- Defaults & Choice Labels
+-- =========================================================
+
+local DEFAULTS = {
+    showHealthText = true,
+    textFormat = "BOTH",   -- "BOTH" | "CURRENT" | "CURMAX" | "PERCENT"
+    fontSize = 9,
+
+    tickMode = "AUTO",     -- "AUTO" | "PCT10" | "STEP100" | "STEP500" | "STEP1000" | "OFF"
+    partyLightBlue = true,
+    liquidWave = true,
+    armorShatter = true,
+    critShake = true,
+
+    showMinimap = true,
+    minimapAngle = 210,
+}
+
+NS.TICK_MODES = {
+    { key = "AUTO",     label = "Auto (Smart wie LoL)" },
+    { key = "PCT10",    label = "10%-Schritte (immer 10 Segmente)" },
+    { key = "STEP100",  label = "Alle 100 HP (Hauptstrich 500)" },
+    { key = "STEP500",  label = "Alle 500 HP (Hauptstrich 2500)" },
+    { key = "STEP1000", label = "Alle 1000 HP (Hauptstrich 5000)" },
+    { key = "OFF",      label = "Aus (keine Striche)" },
+}
+
+NS.TEXT_FORMATS = {
+    { key = "BOTH",    label = "Zahl + Prozent (1.420 • 78%)" },
+    { key = "CURRENT", label = "Nur Zahl (1.420)" },
+    { key = "CURMAX",  label = "Aktuell / Max (1.420 / 1.820)" },
+    { key = "PERCENT", label = "Nur Prozent (78%)" },
+}
+
+NS.PARTY_COLOR = { 0.30, 0.78, 1.00 }
+
+local function ApplyDefaults(target, defaults)
+    for k, v in pairs(defaults) do
+        if type(v) == "table" then
+            if type(target[k]) ~= "table" then
+                target[k] = {}
+            end
+            ApplyDefaults(target[k], v)
+        elseif target[k] == nil then
+            target[k] = v
+        end
+    end
+end
+
+function NS:Print(msg)
+    if DEFAULT_CHAT_FRAME then
+        DEFAULT_CHAT_FRAME:AddMessage("|cff44ccff[ForeverBars]|r " .. tostring(msg))
+    end
+end
+
+-- =========================================================
+-- Number & Health Formatting
+-- =========================================================
+
+function NS:FormatNumber(num)
+    if not num then
+        return ""
+    end
+    if num >= 1000000 then
+        return string.format("%.2fM", num / 1000000)
+    elseif num >= 10000 then
+        return string.format("%.1fk", num / 1000)
+    elseif num >= 1000 then
+        local thousands = math.floor(num / 1000)
+        local remainder = math.floor(num % 1000)
+        return string.format("%d.%03d", thousands, remainder)
+    end
+    return tostring(math.floor(num + 0.5))
+end
+
+function NS:FormatHealthString(hp, maxHp)
+    local fmt = (self.db and self.db.textFormat) or "BOTH"
+    local pct = (maxHp and maxHp > 0) and math.floor((hp / maxHp) * 100 + 0.5) or 0
+
+    if fmt == "PERCENT" then
+        return string.format("%d%%", pct)
+    elseif fmt == "CURRENT" then
+        return self:FormatNumber(hp)
+    elseif fmt == "CURMAX" then
+        return self:FormatNumber(hp) .. " / " .. self:FormatNumber(maxHp)
+    else
+        return string.format("%s (%d%%)", self:FormatNumber(hp), pct)
+    end
+end
+
+-- =========================================================
+-- League-of-Legends Segment / Tick Calculation
+-- Returns list of { ratio = 0..1, major = bool }
+-- =========================================================
+
+local MAX_TICKS = 24
+
+function NS:ComputeTicks(maxHp)
+    local mode = (self.db and self.db.tickMode) or "AUTO"
+    if mode == "OFF" then
+        return {}
+    end
+
+    local ticks = {}
+
+    -- 10% mode (or automatic fallback when maxHp is a Secret Value)
+    if mode == "PCT10" or not maxHp or maxHp <= 0 then
+        for i = 1, 9 do
+            table.insert(ticks, {
+                ratio = i / 10,
+                major = (i == 5),
+            })
+        end
+        return ticks
+    end
+
+    local step = 100
+    local majorEvery = 5
+
+    if mode == "AUTO" then
+        if maxHp <= 600 then
+            step = 100; majorEvery = 5
+        elseif maxHp <= 2500 then
+            step = 250; majorEvery = 4 -- Major every 1000
+        elseif maxHp <= 9000 then
+            step = 500; majorEvery = 5 -- Major every 2500
+        elseif maxHp <= 25000 then
+            step = 1000; majorEvery = 5 -- Classic LoL 1k / 5k
+        elseif maxHp <= 120000 then
+            step = 5000; majorEvery = 5
+        else
+            step = 10000; majorEvery = 5
+        end
+    elseif mode == "STEP100" then
+        step = 100; majorEvery = 5
+    elseif mode == "STEP500" then
+        step = 500; majorEvery = 5
+    elseif mode == "STEP1000" then
+        step = 1000; majorEvery = 5
+    end
+
+    -- Prevent overcrowding on huge raid bosses: cleanly scale step up by 2x/5x
+    while (maxHp / step) > (MAX_TICKS + 1) do
+        if step == 100 then
+            step = 250; majorEvery = 4
+        elseif step == 250 then
+            step = 500; majorEvery = 5
+        elseif step == 500 then
+            step = 1000; majorEvery = 5
+        else
+            step = step * 2
+        end
+    end
+
+    local idx = 1
+    local val = step
+    while val < maxHp and #ticks < MAX_TICKS do
+        table.insert(ticks, {
+            ratio = val / maxHp,
+            major = (idx % majorEvery == 0),
+        })
+        idx = idx + 1
+        val = idx * step
+    end
+
+    return ticks
+end
+
+-- =========================================================
+-- Armor-Shred Debuff Detection (Classic + WoW Forever DE/EN)
+-- =========================================================
+
+local ARMOR_SHRED_SPELL_IDS = {
+    -- Sunder Armor / Rüstung zerreißen
+    [7386] = true, [7405] = true, [8380] = true, [11596] = true, [11597] = true, [25225] = true,
+    -- Expose Armor / Rüstung schwächen
+    [8647] = true, [8649] = true, [8650] = true, [11197] = true, [11198] = true, [26866] = true,
+    -- Faerie Fire & Feral / Feenfeuer
+    [770] = true, [778] = true, [9749] = true, [9907] = true,
+    [16857] = true, [17390] = true, [17391] = true, [17392] = true, [26993] = true, [27011] = true,
+    -- Curse of Recklessness / Fluch der Tollkühnheit
+    [704] = true, [7658] = true, [7659] = true, [11717] = true, [27226] = true,
+    -- Annihilator / Melt Armor / Shatter / Corrosive / Sting
+    [16928] = true, [19134] = true, [24391] = true, [35387] = true, [55749] = true,
+}
+
+local ARMOR_SHRED_KEYWORDS = {
+    "sunder",
+    "rüstung zerreißen",
+    "expose armor",
+    "rüstung schwächen",
+    "faerie fire",
+    "feenfeuer",
+    "recklessness",
+    "tollkühnheit",
+    "shatter armor",
+    "rüstungsbruch",
+    "armor shred",
+    "melt armor",
+    "zerrissene rüstung",
+    "geschwächte rüstung",
+    "corrosive",
+    "puncture armor",
+}
+
+local function MatchesArmorShredName(name)
+    if not name then
+        return false
+    end
+    local lower = string.lower(name)
+    for _, kw in ipairs(ARMOR_SHRED_KEYWORDS) do
+        if string.find(lower, kw, 1, true) then
+            return true
+        end
+    end
+    return false
+end
+
+function NS:HasArmorShred(unit)
+    if not unit or IsSecret(unit) then
+        return false
+    end
+    if C_Secrets and C_Secrets.ShouldAurasBeSecret then
+        local ok, secret = pcall(C_Secrets.ShouldAurasBeSecret)
+        if ok and SafeBool(secret) then
+            return false
+        end
+    end
+
+    if C_UnitAuras and C_UnitAuras.GetAuraDataByIndex then
+        for i = 1, 40 do
+            local ok, aura = pcall(C_UnitAuras.GetAuraDataByIndex, unit, i, "HARMFUL")
+            if not ok or not aura or IsSecret(aura) then
+                break
+            end
+            local spellId = SafeNumber(aura.spellId)
+            if spellId and ARMOR_SHRED_SPELL_IDS[spellId] then
+                return true
+            end
+            local auraName = SafeString(aura.name)
+            if auraName and MatchesArmorShredName(auraName) then
+                return true
+            end
+        end
+    end
+    return false
+end
+
+-- =========================================================
+-- Initialization & Slash Commands
+-- =========================================================
+
+local initFrame = CreateFrame("Frame")
+initFrame:RegisterEvent("ADDON_LOADED")
+initFrame:SetScript("OnEvent", function(_, event, arg1)
+    if event == "ADDON_LOADED" and arg1 == ADDON_NAME then
+        if type(_G.ForeverBarsDB) ~= "table" then
+            _G.ForeverBarsDB = {}
+        end
+        ApplyDefaults(_G.ForeverBarsDB, DEFAULTS)
+        NS.db = _G.ForeverBarsDB
+
+        if NS.InitNameplates then
+            NS:InitNameplates()
+        end
+        if NS.InitConfigUI then
+            NS:InitConfigUI()
+        end
+        if NS.InitBlizzardOptions then
+            NS:InitBlizzardOptions()
+        end
+        if NS.InitMinimapButton then
+            NS:InitMinimapButton()
+        end
+
+        NS:Print("geladen! Klicke auf das Minimap-Icon, nutze |cffffd100/fb|r oder |cffffd100ESC -> Optionen -> AddOns -> ForeverBars|r.")
+    end
+end)
+
+SLASH_FOREVERBARS1 = "/fb"
+SLASH_FOREVERBARS2 = "/foreverbars"
+SlashCmdList["FOREVERBARS"] = function(msg)
+    local cmd, rest = string.match(strtrim(msg or ""), "^(%S*)%s*(.-)$")
+    cmd = string.lower(cmd or "")
+    rest = string.lower(strtrim(rest or ""))
+
+    if cmd == "" or cmd == "config" or cmd == "demo" then
+        if NS.ToggleConfigUI then
+            NS:ToggleConfigUI()
+        end
+    elseif cmd == "options" or cmd == "optionen" or cmd == "settings" then
+        if NS.OpenBlizzardOptions then
+            NS:OpenBlizzardOptions()
+        end
+    elseif cmd == "minimap" then
+        NS.db.showMinimap = not NS.db.showMinimap
+        if NS.UpdateMinimapVisibility then
+            NS:UpdateMinimapVisibility()
+        end
+        if NS.SyncAllOptionControls then
+            NS:SyncAllOptionControls()
+        end
+        NS:Print("Minimap-Icon: " .. (NS.db.showMinimap and "|cff55ff55AN|r" or "|cffff5555AUS|r"))
+    elseif cmd == "mode" or cmd == "ticks" then
+        local map = {
+            auto = "AUTO", ["10%"] = "PCT10", pct10 = "PCT10",
+            ["100"] = "STEP100", ["500"] = "STEP500", ["1000"] = "STEP1000", off = "OFF", aus = "OFF",
+        }
+        if map[rest] then
+            NS.db.tickMode = map[rest]
+            NS:RefreshAllNameplates()
+            if NS.SyncAllOptionControls then NS:SyncAllOptionControls() end
+            NS:Print("Staffelung gesetzt auf: " .. map[rest])
+        else
+            NS:Print("Nutzung: |cffffd100/fb mode auto|10%|100|500|1000|off|r")
+        end
+    elseif cmd == "text" then
+        local map = { both = "BOTH", num = "CURRENT", curmax = "CURMAX", pct = "PERCENT" }
+        if map[rest] then
+            NS.db.textFormat = map[rest]
+            NS:RefreshAllNameplates()
+            if NS.SyncAllOptionControls then NS:SyncAllOptionControls() end
+            NS:Print("HP-Text Format gesetzt auf: " .. map[rest])
+        else
+            NS:Print("Nutzung: |cffffd100/fb text both|num|curmax|pct|r")
+        end
+    else
+        NS:Print("Befehle: |cffffd100/fb|r (Vorschau), |cffffd100/fb options|r (WoW-Optionen), |cffffd100/fb minimap|r, |cffffd100/fb mode auto|10%|100|500|1000|off|r, |cffffd100/fb text both|num|curmax|pct|r")
+    end
+end
