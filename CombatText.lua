@@ -7,45 +7,43 @@ local SafeNumber = NS.SafeNumber
 
 -- =========================================================
 -- Satisfying Floating Combat Text Engine (WoW Forever 16001)
--- Driven by UNIT_COMBAT (zero CLEU taint, 100% Secret-Safe!)
+-- Multi-layer 3D extruded arcade typography + custom OFL fonts!
 -- =========================================================
 
 local CRIT_BURST_TEX = NS.MEDIA_PATH .. "crit_burst.tga"
 local CRIT_SOUND_ID = (SOUNDKIT and SOUNDKIT.IG_QUEST_LIST_COMPLETE) or 878
 
--- Vivid Spell-School Colors (Normal + Extra-Radiant Crit Tint)
 local SCHOOL_COLORS = {
-    [1]  = { 1.00, 0.96, 0.84 }, -- Physical (Warm Ivory)
-    [2]  = { 1.00, 0.90, 0.36 }, -- Holy (Radiant Gold)
-    [4]  = { 1.00, 0.44, 0.14 }, -- Fire (Blazing Orange-Red)
-    [8]  = { 0.34, 1.00, 0.46 }, -- Nature (Emerald)
-    [16] = { 0.38, 0.88, 1.00 }, -- Frost (Electric Ice)
-    [32] = { 0.78, 0.44, 1.00 }, -- Shadow (Neon Violet)
-    [64] = { 1.00, 0.48, 0.92 }, -- Arcane (Bright Magenta)
+    [1]  = { 1.00, 0.97, 0.88 }, -- Physical (Crisp Ivory-White)
+    [2]  = { 1.00, 0.90, 0.30 }, -- Holy (Radiant Gold)
+    [4]  = { 1.00, 0.42, 0.12 }, -- Fire (Blazing Flame)
+    [8]  = { 0.30, 1.00, 0.45 }, -- Nature (Neon Emerald)
+    [16] = { 0.32, 0.88, 1.00 }, -- Frost (Electric Ice)
+    [32] = { 0.78, 0.40, 1.00 }, -- Shadow (Vibrant Violet)
+    [64] = { 1.00, 0.44, 0.92 }, -- Arcane (Electric Magenta)
 }
 
 local MISS_LABELS = {
-    DODGE   = "Ausgewichen",
-    PARRY   = "Pariert",
-    BLOCK   = "Geblockt",
-    MISS    = "Verfehlt",
-    IMMUNE  = "Immun",
-    RESIST  = "Widerstanden",
-    ABSORB  = "Absorbiert",
-    EVADE   = "Entkommen",
-    DEFLECT = "Abgelenkt",
-    REFLECT = "Reflektiert",
+    DODGE   = "AUSGEWICHEN",
+    PARRY   = "PARIERT",
+    BLOCK   = "GEBLOCKT",
+    MISS    = "VERFEHLT",
+    IMMUNE  = "IMMUN",
+    RESIST  = "WIDERSTAND",
+    ABSORB  = "ABSORBIERT",
+    EVADE   = "ENTKOMMEN",
+    DEFLECT = "ABGELENKT",
+    REFLECT = "REFLEKTIERT",
 }
 
 local function ResolveSchoolColor(schoolMask, isHeal, isCrit)
     if isHeal then
         if isCrit then
-            return 0.45, 1.00, 0.62
+            return 0.48, 1.00, 0.65
         end
         return 0.28, 0.94, 0.45
     end
     local mask = SafeNumber(schoolMask) or 1
-    -- Match highest/primary elemental school bit first
     local base = SCHOOL_COLORS[1]
     if mask >= 64 and bit and bit.band(mask, 64) > 0 then
         base = SCHOOL_COLORS[64]
@@ -64,16 +62,16 @@ local function ResolveSchoolColor(schoolMask, isHeal, isCrit)
     end
 
     if isCrit then
-        -- Crits pop in fiery molten gold blended with the spell school
-        return math.min(1.0, base[1] * 0.55 + 0.48),
-               math.min(1.0, base[2] * 0.45 + 0.42),
-               math.min(1.0, base[3] * 0.30 + 0.08)
+        -- Molten white-gold core blended with spell school
+        return math.min(1.0, base[1] * 0.45 + 0.58),
+               math.min(1.0, base[2] * 0.42 + 0.46),
+               math.min(1.0, base[3] * 0.25 + 0.14)
     end
     return base[1], base[2], base[3]
 end
 
 local function GetActiveFontPath()
-    local key = (NS.db and NS.db.fctFont) or "SKURRI"
+    local key = (NS.db and NS.db.fctFont) or "RUSSO"
     if NS.FCT_FONTS then
         for _, item in ipairs(NS.FCT_FONTS) do
             if item.key == key then
@@ -81,17 +79,23 @@ local function GetActiveFontPath()
             end
         end
     end
-    return "Fonts\\skurri.ttf"
+    return NS.MEDIA_PATH .. "Fonts\\RussoOne.ttf"
+end
+
+local function SafeSetFont(fs, path, size, flags)
+    local ok = fs:SetFont(path, size, flags)
+    if not ok then
+        fs:SetFont("Fonts\\ARIALN.TTF", size, flags)
+    end
 end
 
 -- =========================================================
--- Pooled Floating Number Objects (Zero GC Churn!)
+-- Pooled Multi-Layer Arcade Floating Number Objects
 -- =========================================================
 
 local activePopups = {}
 local freePopups = {}
 local sideFlip = 1
-local lastTargetStamp = 0
 
 local function AcquirePopup()
     local p = table.remove(freePopups)
@@ -103,24 +107,38 @@ local function AcquirePopup()
     p:SetFrameStrata("HIGH")
     p:SetFrameLevel(30)
     p:EnableMouse(false)
-    p:SetSize(160, 64)
+    p:SetSize(200, 88)
 
-    -- Starburst impact halo behind Crits
+    -- Layer 1: Radiant Starburst / Soft Glow behind the number
     local burst = p:CreateTexture(nil, "ARTWORK", nil, 1)
     burst:SetPoint("CENTER", p, "CENTER", 0, 0)
-    burst:SetSize(74, 74)
+    burst:SetSize(84, 84)
     burst:SetBlendMode("ADD")
     pcall(burst.SetTexture, burst, CRIT_BURST_TEX, "CLAMP", "CLAMP", "LINEAR")
     burst:Hide()
     p.burst = burst
 
-    -- Crisp heavy combat text with THICKOUTLINE + drop shadow
-    local fs = p:CreateFontString(nil, "OVERLAY")
+    -- Layer 2: Hard 3D Extruded Drop-Shadow FontString (arcade depth!)
+    local shadow = p:CreateFontString(nil, "ARTWORK", nil, 3)
+    shadow:SetPoint("CENTER", p, "CENTER", 3, -3)
+    SafeSetFont(shadow, "Fonts\\ARIALN.TTF", 24, "THICKOUTLINE")
+    shadow:SetTextColor(0.03, 0.02, 0.05, 0.92)
+    p.shadowText = shadow
+
+    -- Layer 3: Main Crisp Foreground Number
+    local fs = p:CreateFontString(nil, "OVERLAY", nil, 5)
     fs:SetPoint("CENTER", p, "CENTER", 0, 0)
-    fs:SetFont("Fonts\\skurri.ttf", 22, "THICKOUTLINE")
-    fs:SetShadowColor(0, 0, 0, 0.92)
-    fs:SetShadowOffset(2, -2)
+    SafeSetFont(fs, "Fonts\\ARIALN.TTF", 24, "THICKOUTLINE")
     p.text = fs
+
+    -- Layer 4: Punchy "CRIT" Mini-Header floating right above Crit numbers
+    local critTag = p:CreateFontString(nil, "OVERLAY", nil, 6)
+    critTag:SetPoint("BOTTOM", fs, "TOP", 0, -2)
+    SafeSetFont(critTag, "Fonts\\ARIALN.TTF", 12, "THICKOUTLINE")
+    critTag:SetTextColor(1.00, 0.30, 0.16, 1.0)
+    critTag:SetText("CRIT!")
+    critTag:Hide()
+    p.critTag = critTag
 
     p:Hide()
     return p
@@ -130,7 +148,6 @@ function NS:ApplyBlizzardFCTCVar()
     if not self.db or not SetCVar then
         return
     end
-    -- Only toggle Blizzard's default floating damage text cleanly outside combat lockdown
     if InCombatLockdown and InCombatLockdown() then
         return
     end
@@ -151,36 +168,50 @@ function NS:SpawnCombatNumber(cx, cy, rawAmount, isCrit, isHeal, schoolMask, lab
 
     local p = AcquirePopup()
     local fontPath = GetActiveFontPath()
-    local userScale = math.max(0.65, math.min(2.0, self.db.fctScale or 1.0))
+    local userScale = math.max(0.65, math.min(2.0, self.db.fctScale or 1.1))
 
-    local baseSize = isCrit and 31 or 20
+    local baseSize = isCrit and 34 or 21
     if labelOverride then
-        baseSize = 15
+        baseSize = 14
     end
 
-    -- Format text safely (supports both normal numbers and Secret Values!)
     local num = SafeNumber(rawAmount)
+    local displayText = nil
     if labelOverride then
-        p.text:SetText(labelOverride)
+        displayText = labelOverride
     elseif num then
-        -- Slightly boost big hits even further for extra punch!
         if not isCrit and num >= 1000 then
             baseSize = baseSize + 2
         elseif isCrit and num >= 1500 then
-            baseSize = baseSize + 4
+            baseSize = baseSize + 5
         end
         local formatted = self:FormatNumber(num)
         if isCrit then
-            p.text:SetText(formatted .. "!")
+            displayText = formatted .. "!"
         elseif isHeal then
-            p.text:SetText("+" .. formatted)
+            displayText = "+" .. formatted
         else
-            p.text:SetText(formatted)
+            displayText = formatted
         end
+    end
+
+    local finalFontSize = math.max(11, math.min(60, math.floor(baseSize * userScale + 0.5)))
+    SafeSetFont(p.text, fontPath, finalFontSize, "THICKOUTLINE")
+    SafeSetFont(p.shadowText, fontPath, finalFontSize, "THICKOUTLINE")
+
+    -- Extra-deep 3D extrusion offset on Crits
+    local shOff = isCrit and 4 or 3
+    p.shadowText:ClearAllPoints()
+    p.shadowText:SetPoint("CENTER", p, "CENTER", shOff, -shOff)
+
+    if displayText then
+        p.text:SetText(displayText)
+        p.shadowText:SetText(displayText)
     elseif rawAmount ~= nil then
         local fmt = isCrit and "%s!" or (isHeal and "+%s" or "%s")
-        local ok = pcall(p.text.SetFormattedText, p.text, fmt, rawAmount)
-        if not ok then
+        local ok1 = pcall(p.text.SetFormattedText, p.text, fmt, rawAmount)
+        pcall(p.shadowText.SetFormattedText, p.shadowText, fmt, rawAmount)
+        if not ok1 then
             table.insert(freePopups, p)
             return
         end
@@ -189,71 +220,84 @@ function NS:SpawnCombatNumber(cx, cy, rawAmount, isCrit, isHeal, schoolMask, lab
         return
     end
 
-    local finalFontSize = math.max(11, math.min(54, math.floor(baseSize * userScale + 0.5)))
-    p.text:SetFont(fontPath, finalFontSize, "THICKOUTLINE")
-
     local r, g, b
     if labelOverride then
-        r, g, b = 0.78, 0.82, 0.88
+        r, g, b = 0.78, 0.82, 0.90
     else
         r, g, b = ResolveSchoolColor(schoolMask, isHeal, isCrit)
     end
     p.text:SetTextColor(r, g, b, 1.0)
 
-    -- Starburst halo for Crits!
+    -- "CRIT!" header tag + radiant starburst halo
+    if isCrit then
+        local tagSize = math.max(10, math.floor(finalFontSize * 0.38))
+        SafeSetFont(p.critTag, fontPath, tagSize, "THICKOUTLINE")
+        p.critTag:Show()
+    else
+        p.critTag:Hide()
+    end
+
     if isCrit and self.db.fctCritGlow then
-        local burstSize = math.floor(finalFontSize * 2.55)
+        local burstSize = math.floor(finalFontSize * 2.85)
         p.burst:SetSize(burstSize, burstSize)
-        p.burst:SetVertexColor(1.0, 0.78, 0.22, 0.95)
+        p.burst:SetVertexColor(1.0, 0.74, 0.18, 0.95)
+        p.burst:Show()
+    elseif not labelOverride and self.db.fctCritGlow then
+        -- Subtle soft school-colored glow behind normal hits for modern arcade feel
+        local glowSize = math.floor(finalFontSize * 1.75)
+        p.burst:SetSize(glowSize, glowSize)
+        p.burst:SetVertexColor(r, g, b, 0.34)
         p.burst:Show()
     else
         p.burst:Hide()
     end
 
-    -- Optional crisp Crit audio punch
     if isCrit and self.db.fctCritSound then
         pcall(PlaySound, CRIT_SOUND_ID, "SFX")
     end
 
-    -- Alternate left/right launch direction so rapid hits fan out cleanly without overlapping!
+    -- Apply manual user X & Y offsets (default shifted nicely to the RIGHT!)
+    local offX = (self.db.fctOffsetX ~= nil) and self.db.fctOffsetX or 60
+    local offY = (self.db.fctOffsetY ~= nil) and self.db.fctOffsetY or 18
+
     sideFlip = -sideFlip
     local style = self.db.fctStyle or "FOUNTAIN"
 
     p.elapsed = 0
     p.isCrit = isCrit
     p.style = style
-    p.baseX = cx + (math.random(-14, 14))
-    p.baseY = cy + (isCrit and 20 or 10)
+    p.baseX = cx + offX + math.random(-10, 14)
+    p.baseY = cy + offY + (isCrit and 16 or 6)
     p.x = 0
     p.y = 0
 
     if style == "RISING" then
-        p.duration = isCrit and 1.25 or 0.95
-        p.vx = sideFlip * (isCrit and 10 or (18 + math.random(0, 14)))
-        p.vy = isCrit and 82 or 68
+        p.duration = isCrit and 1.30 or 0.95
+        p.vx = sideFlip * (isCrit and 8 or (14 + math.random(0, 12)))
+        p.vy = isCrit and 86 or 70
         p.gravity = 0
     elseif style == "EXPLODE" then
-        p.duration = isCrit and 1.15 or 0.88
-        local ang = math.rad(isCrit and (80 + math.random(-22, 22)) or (90 + sideFlip * math.random(25, 65)))
-        local spd = isCrit and 145 or (105 + math.random(0, 40))
+        p.duration = isCrit and 1.20 or 0.90
+        local ang = math.rad(isCrit and (75 + math.random(-20, 20)) or (72 + sideFlip * math.random(18, 48)))
+        local spd = isCrit and 150 or (110 + math.random(0, 38))
         p.vx = math.cos(ang) * spd
         p.vy = math.sin(ang) * spd
-        p.gravity = 210
+        p.gravity = 215
     else
-        -- FOUNTAIN (Diablo / Lost Ark arc — Crits soar higher & linger!)
-        p.duration = isCrit and 1.32 or 1.02
+        -- FOUNTAIN: Arcs cleanly outward & slightly right so it stays clear of the mob's bar!
+        p.duration = isCrit and 1.36 or 1.04
         if isCrit then
-            p.vx = sideFlip * (24 + math.random(0, 18))
-            p.vy = 150 + math.random(0, 22)
-            p.gravity = 245
+            p.vx = (offX >= 0 and 1 or -1) * (18 + math.random(0, 22)) + (sideFlip * 10)
+            p.vy = 158 + math.random(0, 24)
+            p.gravity = 250
         else
-            p.vx = sideFlip * (46 + math.random(0, 32))
-            p.vy = 115 + math.random(0, 26)
-            p.gravity = 275
+            p.vx = (offX >= 0 and 24 or -24) + (sideFlip * (24 + math.random(0, 22)))
+            p.vy = 118 + math.random(0, 26)
+            p.gravity = 280
         end
     end
 
-    local initScale = 0.55
+    local initScale = 0.52
     p:SetFrameLevel(isCrit and 45 or 30)
     p:SetScale(initScale)
     p:SetAlpha(1.0)
@@ -279,14 +323,13 @@ local function GetUnitSpawnPosition(unit)
             bScale = okS and SafeNumber(bScale) or uiScale
             if bx and by and uiScale > 0 then
                 local r = bScale / uiScale
-                return bx * r, (by * r) + 14
+                return bx * r, by * r
             end
         end
     end
-    -- Fallback slightly above screen center (e.g. huge boss whose nameplate is off-top)
     local sw = (UIParent and UIParent:GetWidth()) or 1280
     local sh = (UIParent and UIParent:GetHeight()) or 720
-    return sw * 0.5, sh * 0.58
+    return sw * 0.5, sh * 0.56
 end
 
 -- =========================================================
@@ -312,15 +355,10 @@ function NS:InitCombatText()
         if event ~= "UNIT_COMBAT" or not NS.db or not NS.db.fctEnabled then
             return
         end
-        if not unit or IsSecret(unit) then
+        if not unit or IsSecret(unit) or unit == "player" then
             return
         end
 
-        -- Focus on outgoing damage/actions on enemy targets & enemy nameplates (ignore self-damage spam on player)
-        if unit == "player" then
-            return
-        end
-        -- Avoid duplicate popup when both "target" and "nameplateN" fire for the exact same unit
         if unit ~= "target" then
             local okSame, sameAsTarget = pcall(UnitIsUnit, unit, "target")
             if okSame and SafeBool(sameAsTarget) then
@@ -329,9 +367,6 @@ function NS:InitCombatText()
             if not string.find(unit, "^nameplate") then
                 return
             end
-        else
-            -- Tiny timestamp guard
-            lastTargetStamp = GetTime()
         end
 
         local okEnemy, isEnemy = pcall(UnitIsEnemy, "player", unit)
@@ -362,67 +397,69 @@ function NS:InitCombatText()
             if p.elapsed >= p.duration then
                 p:Hide()
                 p.burst:Hide()
+                p.critTag:Hide()
                 table.remove(activePopups, i)
                 table.insert(freePopups, p)
             else
                 local t = p.elapsed
                 local dur = p.duration
 
-                -- 1. Juicy Spring-Pop Overshoot Scale ("Punch-In" game feel!)
+                -- 1. Explosive Arcade Spring-Pop Scale
                 local scale = 1.0
                 if p.isCrit then
-                    if t < 0.08 then
-                        -- Explosive snap from 0.55 -> 1.85
-                        scale = 0.55 + (t / 0.08) * 1.30
+                    if t < 0.075 then
+                        scale = 0.52 + (t / 0.075) * 1.48 -- 0.52 -> 2.00 punch!
                     elseif t < 0.19 then
-                        -- Elastic settle from 1.85 -> 1.18
-                        scale = 1.85 - ((t - 0.08) / 0.11) * 0.67
+                        scale = 2.00 - ((t - 0.075) / 0.115) * 0.78 -- settle to 1.22
                     elseif t < 0.28 then
-                        -- Micro rebound 1.18 -> 1.24
-                        scale = 1.18 + ((t - 0.19) / 0.09) * 0.06
+                        scale = 1.22 + ((t - 0.19) / 0.09) * 0.08 -- spring rebound 1.30
                     else
-                        -- Hold big & proud, gently settle to 1.08 at exit
-                        scale = 1.24 - ((t - 0.28) / (dur - 0.28)) * 0.16
+                        scale = 1.30 - ((t - 0.28) / (dur - 0.28)) * 0.20
                     end
                 else
-                    if t < 0.07 then
-                        scale = 0.60 + (t / 0.07) * 0.62
-                    elseif t < 0.16 then
-                        scale = 1.22 - ((t - 0.07) / 0.09) * 0.22
+                    if t < 0.065 then
+                        scale = 0.58 + (t / 0.065) * 0.68
+                    elseif t < 0.15 then
+                        scale = 1.26 - ((t - 0.065) / 0.085) * 0.26
                     else
-                        scale = 1.00 - ((t - 0.16) / (dur - 0.16)) * 0.08
+                        scale = 1.00 - ((t - 0.15) / (dur - 0.15)) * 0.08
                     end
                 end
                 local s = math.max(0.1, scale)
                 p:SetScale(s)
 
-                -- 2. Starburst halo spin & quick radiant fade behind Crits
-                if p.isCrit and p.burst:IsShown() then
-                    if t < 0.34 then
-                        local bProg = t / 0.34
-                        p.burst:SetAlpha((1.0 - bProg) * 0.92)
-                        pcall(p.burst.SetRotation, p.burst, t * 2.6)
+                -- 2. Starburst halo / glow fade
+                if p.burst:IsShown() then
+                    if p.isCrit then
+                        if t < 0.36 then
+                            p.burst:SetAlpha((1.0 - (t / 0.36)) * 0.95)
+                            pcall(p.burst.SetRotation, p.burst, t * 2.8)
+                        else
+                            p.burst:Hide()
+                        end
                     else
-                        p.burst:Hide()
+                        if t < 0.24 then
+                            p.burst:SetAlpha((1.0 - (t / 0.24)) * 0.34)
+                        else
+                            p.burst:Hide()
+                        end
                     end
                 end
 
-                -- 3. Motion physics (Crits slow down near apex to linger visibly!)
-                local timeScale = (p.isCrit and t > 0.22 and t < 0.62) and 0.28 or 1.0
+                -- 3. Motion physics (Crits hang visibly near apex!)
+                local timeScale = (p.isCrit and t > 0.22 and t < 0.65) and 0.25 or 1.0
                 local dt = elapsed * timeScale
                 p.vy = p.vy - (p.gravity * dt)
                 p.x = p.x + (p.vx * dt)
                 p.y = p.y + (p.vy * dt)
 
-                -- Subtle micro-jitter on Crit impact during first 0.13s
                 local jx, jy = 0, 0
-                if p.isCrit and t < 0.13 then
-                    local jAmp = (1.0 - t / 0.13) * 3.5
-                    jx = math.sin(t * 95.0) * jAmp
-                    jy = math.cos(t * 80.0) * jAmp
+                if p.isCrit and t < 0.14 then
+                    local jAmp = (1.0 - t / 0.14) * 4.2
+                    jx = math.sin(t * 98.0) * jAmp
+                    jy = math.cos(t * 82.0) * jAmp
                 end
 
-                -- 4. Smooth fade-out in final 32% of lifetime
                 local fadeStart = dur * 0.68
                 if t > fadeStart then
                     p:SetAlpha(math.max(0, 1.0 - ((t - fadeStart) / (dur - fadeStart))))

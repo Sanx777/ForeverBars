@@ -1,7 +1,7 @@
 local ADDON_NAME, NS = ...
 _G.ForeverBars = NS
 
-NS.VERSION = "1.2.0"
+NS.VERSION = "1.3.0"
 NS.MEDIA_PATH = "Interface\\AddOns\\" .. ADDON_NAME .. "\\Media\\"
 
 -- =========================================================
@@ -59,8 +59,10 @@ local DEFAULTS = {
     -- Satisfying Floating Combat Text
     fctEnabled = true,
     fctStyle = "FOUNTAIN", -- "FOUNTAIN" | "RISING" | "EXPLODE"
-    fctFont = "SKURRI",    -- "SKURRI" | "FRIZ" | "ARIAL" | "MORPHEUS"
-    fctScale = 1.0,        -- 0.7 .. 1.8
+    fctFont = "RUSSO",     -- "RUSSO" | "ANTON" | "BANGERS" | "SKURRI"
+    fctScale = 1.1,        -- 0.7 .. 1.8
+    fctOffsetX = 60,       -- Manuelle X-Position relativ zum Gegner (-200 .. +250, Standard rechts!)
+    fctOffsetY = 18,       -- Manuelle Y-Position relativ zum Gegner (-100 .. +180)
     fctCritGlow = true,    -- Goldener Starburst-Blitz hinter Crits
     fctCritSound = false,  -- Optionaler knackiger Crit-Sound
     fctHideBlizzard = true,-- Blendet doppelte Standard-WoW-Schadenszahlen aus
@@ -76,10 +78,10 @@ NS.FCT_STYLES = {
 }
 
 NS.FCT_FONTS = {
-    { key = "SKURRI",   label = "Skurri (Wuchtig)",    path = "Fonts\\skurri.ttf" },
-    { key = "FRIZ",     label = "Friz (WoW Klassisch)", path = "Fonts\\FRIZQT__.TTF" },
-    { key = "ARIAL",    label = "Arial (Modern)",      path = "Fonts\\ARIALN.TTF" },
-    { key = "MORPHEUS", label = "Morpheus (RPG)",      path = "Fonts\\MORPHEUS.TTF" },
+    { key = "RUSSO",   label = "Russo One (Modern Gaming)",  path = NS.MEDIA_PATH .. "Fonts\\RussoOne.ttf" },
+    { key = "ANTON",   label = "Anton (Wuchtig / Lost Ark)", path = NS.MEDIA_PATH .. "Fonts\\Anton.ttf" },
+    { key = "BANGERS", label = "Bangers (Comic / Arcade)",   path = NS.MEDIA_PATH .. "Fonts\\Bangers.ttf" },
+    { key = "SKURRI",  label = "Skurri (WoW Klassisch)",     path = "Fonts\\skurri.ttf" },
 }
 
 NS.TICK_MODES = {
@@ -325,6 +327,14 @@ initFrame:SetScript("OnEvent", function(_, event, arg1)
         end
         ApplyDefaults(_G.ForeverBarsDB, DEFAULTS)
         NS.db = _G.ForeverBarsDB
+
+        if not NS.db.migratedFonts130 then
+            local old = NS.db.fctFont
+            if old == "SKURRI" or old == "FRIZ" or old == "ARIAL" or old == "MORPHEUS" then
+                NS.db.fctFont = "RUSSO"
+            end
+            NS.db.migratedFonts130 = true
+        end
 
         if NS.InitNameplates then
             NS:InitNameplates()

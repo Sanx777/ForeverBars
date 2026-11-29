@@ -1,0 +1,7 @@
+Bundled Fonts License Notice (SIL Open Font License 1.1)
+========================================================
+- RussoOne.ttf (Russo One by Jovanny Lemonad) - SIL OFL 1.1
+- Anton.ttf (Anton by Vernon Adams) - SIL OFL 1.1
+- Bangers.ttf (Bangers by Vernon Adams) - SIL OFL 1.1
+
+Source: https://github.com/google/fonts (ofl/)

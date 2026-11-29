@@ -238,12 +238,12 @@ local function BuildCombatTextControls(container, startY)
     fontLabel:SetText("Schriftart:")
 
     local fontBtn = CreateBtn(container, "", 265, 22, function()
-        NS.db.fctFont = CycleKey(NS.FCT_FONTS, NS.db.fctFont or "SKURRI")
+        NS.db.fctFont = CycleKey(NS.FCT_FONTS, NS.db.fctFont or "RUSSO")
         NS:SyncAllOptionControls()
     end)
     fontBtn:SetPoint("LEFT", fontLabel, "RIGHT", 36, 0)
     table.insert(syncedControls, function()
-        fontBtn:SetText(FindLabel(NS.FCT_FONTS, NS.db.fctFont or "SKURRI"))
+        fontBtn:SetText(FindLabel(NS.FCT_FONTS, NS.db.fctFont or "RUSSO"))
     end)
 
     local scaleLabel = container:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
@@ -251,7 +251,7 @@ local function BuildCombatTextControls(container, startY)
     scaleLabel:SetText("Zahlen-Größe:")
 
     local sMinus = CreateBtn(container, "-", 28, 22, function()
-        NS.db.fctScale = math.max(0.7, math.floor(((NS.db.fctScale or 1.0) - 0.1) * 10 + 0.5) / 10)
+        NS.db.fctScale = math.max(0.7, math.floor(((NS.db.fctScale or 1.1) - 0.1) * 10 + 0.5) / 10)
         NS:SyncAllOptionControls()
     end)
     sMinus:SetPoint("LEFT", scaleLabel, "RIGHT", 16, 0)
@@ -261,24 +261,73 @@ local function BuildCombatTextControls(container, startY)
     scaleVal:SetPoint("LEFT", sMinus, "RIGHT", 4, 0)
     scaleVal:SetJustifyH("CENTER")
     table.insert(syncedControls, function()
-        scaleVal:SetText(string.format("%d%%", math.floor(((NS.db.fctScale or 1.0) * 100) + 0.5)))
+        scaleVal:SetText(string.format("%d%%", math.floor(((NS.db.fctScale or 1.1) * 100) + 0.5)))
     end)
 
     local sPlus = CreateBtn(container, "+", 28, 22, function()
-        NS.db.fctScale = math.min(1.8, math.floor(((NS.db.fctScale or 1.0) + 0.1) * 10 + 0.5) / 10)
+        NS.db.fctScale = math.min(1.8, math.floor(((NS.db.fctScale or 1.1) + 0.1) * 10 + 0.5) / 10)
         NS:SyncAllOptionControls()
     end)
     sPlus:SetPoint("LEFT", scaleVal, "RIGHT", 4, 0)
 
-    CreateCheckbox(container, "Goldener Starburst-Lichtblitz hinter kritischen Treffern", 14, startY - 128,
+    -- Manual Combat-Text X & Y Position Controls
+    local posXLabel = container:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    posXLabel:SetPoint("TOPLEFT", 18, startY - 124)
+    posXLabel:SetText("Position X:")
+
+    local xLeft = CreateBtn(container, "<-", 30, 22, function()
+        NS.db.fctOffsetX = math.max(-200, (NS.db.fctOffsetX or 60) - 10)
+        NS:SyncAllOptionControls()
+    end)
+    xLeft:SetPoint("LEFT", posXLabel, "RIGHT", 14, 0)
+
+    local xVal = container:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    xVal:SetSize(52, 20)
+    xVal:SetPoint("LEFT", xLeft, "RIGHT", 2, 0)
+    xVal:SetJustifyH("CENTER")
+    table.insert(syncedControls, function()
+        xVal:SetText(string.format("%+d px", NS.db.fctOffsetX or 60))
+    end)
+
+    local xRight = CreateBtn(container, "->", 30, 22, function()
+        NS.db.fctOffsetX = math.min(250, (NS.db.fctOffsetX or 60) + 10)
+        NS:SyncAllOptionControls()
+    end)
+    xRight:SetPoint("LEFT", xVal, "RIGHT", 2, 0)
+
+    local posYLabel = container:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    posYLabel:SetPoint("LEFT", xRight, "RIGHT", 14, 0)
+    posYLabel:SetText("Y:")
+
+    local yDown = CreateBtn(container, "-", 24, 22, function()
+        NS.db.fctOffsetY = math.max(-100, (NS.db.fctOffsetY or 18) - 10)
+        NS:SyncAllOptionControls()
+    end)
+    yDown:SetPoint("LEFT", posYLabel, "RIGHT", 6, 0)
+
+    local yVal = container:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    yVal:SetSize(46, 20)
+    yVal:SetPoint("LEFT", yDown, "RIGHT", 2, 0)
+    yVal:SetJustifyH("CENTER")
+    table.insert(syncedControls, function()
+        yVal:SetText(string.format("%+d", NS.db.fctOffsetY or 18))
+    end)
+
+    local yUp = CreateBtn(container, "+", 24, 22, function()
+        NS.db.fctOffsetY = math.min(180, (NS.db.fctOffsetY or 18) + 10)
+        NS:SyncAllOptionControls()
+    end)
+    yUp:SetPoint("LEFT", yVal, "RIGHT", 2, 0)
+
+    CreateCheckbox(container, "Goldener Starburst-Lichtblitz hinter kritischen Treffern", 14, startY - 156,
         function() return NS.db.fctCritGlow ~= false end,
         function(v) NS.db.fctCritGlow = v end
     )
-    CreateCheckbox(container, "Knackiger Sound-Effekt bei Crits abspielen", 14, startY - 154,
+    CreateCheckbox(container, "Knackiger Sound-Effekt bei Crits abspielen", 14, startY - 182,
         function() return NS.db.fctCritSound == true end,
         function(v) NS.db.fctCritSound = v end
     )
-    CreateCheckbox(container, "Standard-WoW-Schadenszahlen ausblenden (keine Doppel-Zahlen)", 14, startY - 180,
+    CreateCheckbox(container, "Standard-WoW-Schadenszahlen ausblenden (keine Doppel-Zahlen)", 14, startY - 208,
         function() return NS.db.fctHideBlizzard ~= false end,
         function(v)
             NS.db.fctHideBlizzard = v
@@ -287,10 +336,10 @@ local function BuildCombatTextControls(container, startY)
     )
 
     local note = container:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    note:SetPoint("TOPLEFT", 18, startY - 216)
+    note:SetPoint("TOPLEFT", 18, startY - 242)
     note:SetPoint("RIGHT", -16, 0)
     note:SetJustifyH("LEFT")
-    note:SetText("Jede Zauberschule leuchtet in eigener Farbe (Feuer, Frost, Schatten, Arkan, Heilig, Natur, Physisch). Crits springen elastisch groß auf und bleiben kurz in der Luft stehen!")
+    note:SetText("Eigene Gaming-Fonts (Russo One, Anton, Bangers) + 3D-Schatten & CRIT!-Tag. Position X/Y wirkt sofort live!")
 end
 
 -- =========================================================
