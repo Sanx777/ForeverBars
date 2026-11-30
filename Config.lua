@@ -323,15 +323,33 @@ local function BuildCombatTextControls(container, startY)
     end)
     yUp:SetPoint("LEFT", yVal, "RIGHT", 2, 0)
 
-    CreateCheckbox(container, "Goldener Starburst-Lichtblitz hinter kritischen Treffern", 14, startY - 156,
+    local skillColLabel = container:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    skillColLabel:SetPoint("TOPLEFT", 18, startY - 154)
+    skillColLabel:SetText("Skill-Farbe:")
+
+    local skillColBtn = CreateBtn(container, "", 265, 22, function()
+        NS.db.fctSkillColor = CycleKey(NS.FCT_SKILL_COLORS, NS.db.fctSkillColor or "GOLD")
+        NS:SyncAllOptionControls()
+        if NS.FirePreviewBurst then NS:FirePreviewBurst() end
+    end)
+    skillColBtn:SetPoint("LEFT", skillColLabel, "RIGHT", 28, 0)
+    table.insert(syncedControls, function()
+        skillColBtn:SetText(FindLabel(NS.FCT_SKILL_COLORS, NS.db.fctSkillColor or "GOLD"))
+    end)
+
+    CreateCheckbox(container, "Auto-Attacks dezent weiß & kleiner als Skills anzeigen", 14, startY - 184,
+        function() return NS.db.fctDimAutoAttacks ~= false end,
+        function(v) NS.db.fctDimAutoAttacks = v end
+    )
+    CreateCheckbox(container, "Goldener Starburst-Lichtblitz hinter kritischen Treffern", 14, startY - 210,
         function() return NS.db.fctCritGlow ~= false end,
         function(v) NS.db.fctCritGlow = v end
     )
-    CreateCheckbox(container, "Knackiger Sound-Effekt bei Crits abspielen", 14, startY - 182,
+    CreateCheckbox(container, "Knackiger Sound-Effekt bei Crits abspielen", 14, startY - 236,
         function() return NS.db.fctCritSound == true end,
         function(v) NS.db.fctCritSound = v end
     )
-    CreateCheckbox(container, "Standard-WoW-Schadenszahlen ausblenden (keine Doppel-Zahlen)", 14, startY - 208,
+    CreateCheckbox(container, "Standard-WoW-Schadenszahlen ausblenden (keine Doppel-Zahlen)", 14, startY - 262,
         function() return NS.db.fctHideBlizzard ~= false end,
         function(v)
             NS.db.fctHideBlizzard = v
@@ -340,10 +358,10 @@ local function BuildCombatTextControls(container, startY)
     )
 
     local note = container:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    note:SetPoint("TOPLEFT", 18, startY - 242)
+    note:SetPoint("TOPLEFT", 18, startY - 294)
     note:SetPoint("RIGHT", -16, 0)
     note:SetJustifyH("LEFT")
-    note:SetText("Eigene Gaming-Fonts (Russo One, Anton, Bangers) + 3D-Schatten & CRIT!-Tag. Position X/Y wirkt sofort live!")
+    note:SetText("Farben: Auto = Weiß | Skill = Gold | Blutung = Rötlich-Weiß | Gift/Natur = Grün | Magie = Blau | Schatten = Lila | Feuer = Orange | Heilig = Hellgold.")
 end
 
 local function BuildPortraitControls(container, startY)
@@ -725,12 +743,12 @@ function NS:InitConfigUI()
         end
     end)
 
-    local function TriggerDemoHit(isCrit, school)
+    local function TriggerDemoHit(isCrit, school, hitKind)
         if not demo:IsShown() then demo:Show() end
-        local dmg = isCrit and math.random(920, 1890) or math.random(240, 560)
+        local dmg = isCrit and math.random(920, 1890) or (hitKind == "AUTO" and math.random(120, 230) or math.random(320, 640))
         demo.trailRatio = math.max(demo.trailRatio, demo.hp / demo.maxHp)
         demo.trailHold = 0.18
-        demo.hp = math.max(120, demo.hp - math.floor(demo.maxHp * (isCrit and 0.22 or 0.11)))
+        demo.hp = math.max(120, demo.hp - math.floor(demo.maxHp * (isCrit and 0.22 or 0.10)))
         if isCrit and NS.db.critShake then
             demo.shakeTime = demo.shakeDuration
         end
@@ -738,7 +756,7 @@ function NS:InitConfigUI()
 
         local cx, cy = GetDemoScreenCenter()
         if cx and cy and NS.SpawnCombatNumber then
-            NS:SpawnCombatNumber(cx, cy + 12, dmg, isCrit, false, school or DEMO_SCHOOLS[math.random(#DEMO_SCHOOLS)], nil)
+            NS:SpawnCombatNumber(cx, cy + 12, dmg, isCrit, false, school or DEMO_SCHOOLS[math.random(#DEMO_SCHOOLS)], nil, hitKind or "SKILL")
         end
     end
 
@@ -746,11 +764,16 @@ function NS:InitConfigUI()
         if not panel:IsShown() then
             return
         end
-        local schools = { 4, 16, 32 }
-        for i = 1, 3 do
+        local seq = {
+            { school = 1,  kind = "AUTO",  crit = false },
+            { school = 1,  kind = "SKILL", crit = false },
+            { school = 8,  kind = "SKILL", crit = false },
+            { school = 32, kind = "SKILL", crit = true  },
+        }
+        for i, item in ipairs(seq) do
             C_Timer.After((i - 1) * 0.14, function()
                 if panel:IsShown() then
-                    TriggerDemoHit(i == 3, schools[i])
+                    TriggerDemoHit(item.crit, item.school, item.kind)
                 end
             end)
         end
@@ -771,11 +794,17 @@ function NS:InitConfigUI()
         demo.trailRatio = 1.0
         demo:Show()
         NS:RefreshPreviewBar()
-        local schools = { 1, 4, 16, 32, 4 }
-        for i = 1, 5 do
-            C_Timer.After((i - 1) * 0.16, function()
+        local seq = {
+            { school = 1,  kind = "AUTO",  crit = false }, -- Auto-Attack (Weiß)
+            { school = 1,  kind = "BLEED", crit = false }, -- Blutung (Rötlich-Weiß)
+            { school = 8,  kind = "SKILL", crit = false }, -- Gift/Natur (Grün)
+            { school = 16, kind = "SKILL", crit = false }, -- Magie (Blau)
+            { school = 1,  kind = "SKILL", crit = true  }, -- Physischer Skill-CRIT! (Skill-Farbe)
+        }
+        for i, item in ipairs(seq) do
+            C_Timer.After((i - 1) * 0.17, function()
                 if panel:IsShown() then
-                    TriggerDemoHit(i == 5, schools[i])
+                    TriggerDemoHit(item.crit, item.school, item.kind)
                 end
             end)
         end

@@ -1,7 +1,7 @@
 local ADDON_NAME, NS = ...
 _G.ForeverBars = NS
 
-NS.VERSION = "1.4.0"
+NS.VERSION = "1.5.0"
 NS.MEDIA_PATH = "Interface\\AddOns\\" .. ADDON_NAME .. "\\Media\\"
 
 -- =========================================================
@@ -58,11 +58,13 @@ local DEFAULTS = {
 
     -- Satisfying Floating Combat Text
     fctEnabled = true,
-    fctStyle = "FOUNTAIN", -- "FOUNTAIN" | "RISING" | "EXPLODE"
-    fctFont = "RUSSO",     -- "RUSSO" | "ANTON" | "BANGERS" | "SKURRI"
-    fctScale = 1.1,        -- 0.7 .. 1.8
+    fctStyle = "FOUNTAIN", -- "FOUNTAIN" | "RISING" | "EXPLODE" | "SLIDE_RIGHT"
+    fctFont = "RUSSO",     -- "RUSSO" | "ANTON" | "BANGERS" | "MORPHEUS" | "FRIZ" | "ARIAL" | "SKURRI"
+    fctScale = 1.1,        -- 0.6 .. 4.0
     fctOffsetX = 60,       -- Manuelle X-Position relativ zum Gegner (-200 .. +250, Standard rechts!)
     fctOffsetY = 18,       -- Manuelle Y-Position relativ zum Gegner (-100 .. +180)
+    fctSkillColor = "GOLD",-- Besondere Farbe für physische Skills ("GOLD" | "ORANGE" | "CYAN" | "CRIMSON")
+    fctDimAutoAttacks = true, -- Normale Auto-Attacks dezent weiß & etwas kleiner als Skills
     fctCritGlow = true,    -- Goldener Starburst-Blitz hinter Crits
     fctCritSound = false,  -- Optionaler knackiger Crit-Sound
     fctHideBlizzard = true,-- Blendet doppelte Standard-WoW-Schadenszahlen aus
@@ -91,6 +93,13 @@ NS.FCT_FONTS = {
     { key = "FRIZ",     label = "Friz (WoW Klassisch)",       path = "Fonts\\FRIZQT__.TTF" },
     { key = "ARIAL",    label = "Arial (Modern)",             path = "Fonts\\ARIALN.TTF" },
     { key = "SKURRI",   label = "Skurri (WoW Wuchtig)",       path = "Fonts\\skurri.ttf" },
+}
+
+NS.FCT_SKILL_COLORS = {
+    { key = "GOLD",    label = "Gold-Gelb (Klassisch)", rgb = { 1.00, 0.84, 0.20 } },
+    { key = "ORANGE",  label = "Glut-Orange",           rgb = { 1.00, 0.54, 0.16 } },
+    { key = "CYAN",    label = "Energie-Türkis",        rgb = { 0.28, 0.94, 0.96 } },
+    { key = "CRIMSON", label = "Blut-Karmesin",         rgb = { 1.00, 0.34, 0.36 } },
 }
 
 NS.TICK_MODES = {

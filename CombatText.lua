@@ -13,15 +13,81 @@ local SafeNumber = NS.SafeNumber
 local CRIT_BURST_TEX = NS.MEDIA_PATH .. "crit_burst.tga"
 local CRIT_SOUND_ID = (SOUNDKIT and SOUNDKIT.IG_QUEST_LIST_COMPLETE) or 878
 
+-- Universal Element & Damage-Type Palette (class-agnostic!)
+-- Physical Auto-Attack: Crisp White
+-- Physical Skill:       Custom Skill Color (Default: Gold-Yellow)
+-- Physical Bleed DoT:   Soft Reddish-White (#FFAEAE)
+-- Poison / Nature:      Vibrant Green (#3BE85A)
+-- Magic (Frost/Arcane): Vivid Blue (#38B6FF / #5E9BFF)
+-- Shadow / Warlock DoT: Neon Purple (#B95CFF)
+-- Fire:                 Blazing Orange (#FF6B1A)
+-- Holy:                 Radiant Pale-Gold (#FFF07A)
 local SCHOOL_COLORS = {
-    [1]  = { 1.00, 0.97, 0.88 }, -- Physical (Crisp Ivory-White)
-    [2]  = { 1.00, 0.90, 0.30 }, -- Holy (Radiant Gold)
-    [4]  = { 1.00, 0.42, 0.12 }, -- Fire (Blazing Flame)
-    [8]  = { 0.30, 1.00, 0.45 }, -- Nature (Neon Emerald)
-    [16] = { 0.32, 0.88, 1.00 }, -- Frost (Electric Ice)
-    [32] = { 0.78, 0.40, 1.00 }, -- Shadow (Vibrant Violet)
-    [64] = { 1.00, 0.44, 0.92 }, -- Arcane (Electric Magenta)
+    [1]  = { 0.95, 0.96, 0.98 }, -- Physical Auto-Attack (Crisp White)
+    [2]  = { 1.00, 0.94, 0.48 }, -- Holy (Radiant Pale-Gold)
+    [4]  = { 1.00, 0.44, 0.12 }, -- Fire (Blazing Orange)
+    [8]  = { 0.24, 0.94, 0.38 }, -- Poison / Nature (Vibrant Green)
+    [16] = { 0.24, 0.74, 1.00 }, -- Frost Magic (Bright Ice-Blue)
+    [32] = { 0.74, 0.36, 1.00 }, -- Shadow / Warlock & Priest DoTs (Neon Purple)
+    [64] = { 0.42, 0.66, 1.00 }, -- Arcane Magic (Sapphire Blue)
 }
+
+local BLEED_COLOR = { 1.00, 0.70, 0.70 } -- Leicht rötlich-weiß für physische Blutungs-DoTs
+
+-- Known Bleed Debuff Keywords (DE + EN) for Physical DoT color detection
+local BLEED_KEYWORDS = {
+    "blutung", "rupture",
+    "erdrosseln", "garrote",
+    "verwunden", "rend",
+    "tiefe wunden", "deep wounds",
+    "krallenhieb", "rake",
+    "zerfetzen", "rip",
+    "anspringen", "pounce",
+    "zerfleischen", "lacerate",
+    "blutende", "bleed",
+}
+
+local function UnitHasBleedDebuff(unit)
+    if not unit or IsSecret(unit) then
+        return false
+    end
+    if C_Secrets and C_Secrets.ShouldAurasBeSecret then
+        local ok, secret = pcall(C_Secrets.ShouldAurasBeSecret)
+        if ok and SafeBool(secret) then
+            return false
+        end
+    end
+    if C_UnitAuras and C_UnitAuras.GetAuraDataByIndex then
+        for i = 1, 40 do
+            local ok, aura = pcall(C_UnitAuras.GetAuraDataByIndex, unit, i, "HARMFUL")
+            if not ok or not aura or IsSecret(aura) then
+                break
+            end
+            local name = SafeString(aura.name)
+            if name then
+                local low = string.lower(name)
+                for _, kw in ipairs(BLEED_KEYWORDS) do
+                    if string.find(low, kw, 1, true) then
+                        return true
+                    end
+                end
+            end
+        end
+    end
+    return false
+end
+
+local function GetConfiguredSkillRGB()
+    local key = (NS.db and NS.db.fctSkillColor) or "GOLD"
+    if NS.FCT_SKILL_COLORS then
+        for _, item in ipairs(NS.FCT_SKILL_COLORS) do
+            if item.key == key and item.rgb then
+                return item.rgb[1], item.rgb[2], item.rgb[3]
+            end
+        end
+    end
+    return 1.00, 0.84, 0.20
+end
 
 local MISS_LABELS = {
     DODGE   = "AUSGEWICHEN",
@@ -36,7 +102,8 @@ local MISS_LABELS = {
     REFLECT = "REFLEKTIERT",
 }
 
-local function ResolveSchoolColor(schoolMask, isHeal, isCrit)
+-- hitKind: "AUTO" | "SKILL" | "BLEED" | nil
+local function ResolveSchoolColor(schoolMask, isHeal, isCrit, hitKind)
     if isHeal then
         if isCrit then
             return 0.48, 1.00, 0.65
@@ -44,6 +111,32 @@ local function ResolveSchoolColor(schoolMask, isHeal, isCrit)
         return 0.28, 0.94, 0.45
     end
     local mask = SafeNumber(schoolMask) or 1
+
+    -- Physical hit differentiation: Bleed DoT vs Physical Skill vs Auto-Attack
+    if mask == 1 then
+        if hitKind == "BLEED" then
+            if isCrit then
+                return 1.00, 0.78, 0.74
+            end
+            return BLEED_COLOR[1], BLEED_COLOR[2], BLEED_COLOR[3]
+        elseif hitKind == "SKILL" then
+            local sr, sg, sb = GetConfiguredSkillRGB()
+            if isCrit then
+                return math.min(1.0, sr * 0.65 + 0.40),
+                       math.min(1.0, sg * 0.65 + 0.36),
+                       math.min(1.0, sb * 0.45 + 0.14)
+            end
+            return sr, sg, sb
+        else
+            -- Normal physical Auto-Attack: Crisp White (bright gold-white on Crit)
+            if isCrit then
+                return 1.00, 0.96, 0.72
+            end
+            return SCHOOL_COLORS[1][1], SCHOOL_COLORS[1][2], SCHOOL_COLORS[1][3]
+        end
+    end
+
+    -- Elemental / Magic Schools (100% deterministic via schoolMask!)
     local base = SCHOOL_COLORS[1]
     if mask >= 64 and bit and bit.band(mask, 64) > 0 then
         base = SCHOOL_COLORS[64]
@@ -62,10 +155,9 @@ local function ResolveSchoolColor(schoolMask, isHeal, isCrit)
     end
 
     if isCrit then
-        -- Molten white-gold core blended with spell school
-        return math.min(1.0, base[1] * 0.45 + 0.58),
-               math.min(1.0, base[2] * 0.42 + 0.46),
-               math.min(1.0, base[3] * 0.25 + 0.14)
+        return math.min(1.0, base[1] * 0.62 + 0.38),
+               math.min(1.0, base[2] * 0.58 + 0.36),
+               math.min(1.0, base[3] * 0.52 + 0.24)
     end
     return base[1], base[2], base[3]
 end
@@ -172,7 +264,7 @@ function NS:ApplyBlizzardFCTCVar()
     end
 end
 
-function NS:SpawnCombatNumber(cx, cy, rawAmount, isCrit, isHeal, schoolMask, labelOverride)
+function NS:SpawnCombatNumber(cx, cy, rawAmount, isCrit, isHeal, schoolMask, labelOverride, hitKind)
     if not self.db or not self.db.fctEnabled then
         return
     end
@@ -184,7 +276,14 @@ function NS:SpawnCombatNumber(cx, cy, rawAmount, isCrit, isHeal, schoolMask, lab
     local fontPath = GetActiveFontPath()
     local userScale = math.max(0.60, math.min(4.0, self.db.fctScale or 1.1))
 
-    local baseSize = isCrit and 36 or 22
+    local isAuto = (hitKind == "AUTO")
+    local isBleed = (hitKind == "BLEED")
+    local baseSize = isCrit and 36 or 23
+    if isAuto and not isCrit and self.db.fctDimAutoAttacks ~= false then
+        baseSize = 18 -- Subtle smaller size for white auto-attacks so Skills really POP!
+    elseif isBleed and not isCrit then
+        baseSize = 19
+    end
     if labelOverride then
         baseSize = 15
     end
@@ -242,7 +341,7 @@ function NS:SpawnCombatNumber(cx, cy, rawAmount, isCrit, isHeal, schoolMask, lab
     if labelOverride then
         r, g, b = 0.78, 0.82, 0.90
     else
-        r, g, b = ResolveSchoolColor(schoolMask, isHeal, isCrit)
+        r, g, b = ResolveSchoolColor(schoolMask, isHeal, isCrit, hitKind)
     end
     p.text:SetTextColor(r, g, b, 1.0)
 
@@ -384,6 +483,8 @@ function NS:InitCombatText()
     f:RegisterEvent("UNIT_SPELLCAST_SUCCEEDED")
 
     local lastPlayerActionAt = 0
+    local pendingSkillUntil = 0
+    local pendingSkillTokens = 0
     local lastCombatExitAt = 0
     local inPlayerCombat = false
 
@@ -449,7 +550,18 @@ function NS:InitCombatText()
             return
         elseif event == "UNIT_SPELLCAST_SENT" or event == "UNIT_SPELLCAST_SUCCEEDED" then
             if unit == "player" then
-                lastPlayerActionAt = GetTime()
+                local now = GetTime()
+                lastPlayerActionAt = now
+                if event == "UNIT_SPELLCAST_SUCCEEDED" then
+                    -- Arm a 1-hit Skill-Token for physical skill detection (tight window in melee, longer for ranged shots)
+                    local inMelee = false
+                    if CheckInteractDistance then
+                        local okD, close = pcall(CheckInteractDistance, "target", 3)
+                        inMelee = okD and SafeBool(close)
+                    end
+                    pendingSkillUntil = now + (inMelee and 0.18 or 0.55)
+                    pendingSkillTokens = 1
+                end
             end
             return
         end
@@ -490,9 +602,42 @@ function NS:InitCombatText()
         local cx, cy = GetUnitSpawnPosition(unit)
         if act == "WOUND" then
             local isCrit = string.find(string.upper(flag), "CRIT", 1, true) ~= nil
-            NS:SpawnCombatNumber(cx, cy, amount, isCrit, false, schoolMask, nil)
+            local mask = SafeNumber(schoolMask) or 1
+            local hitKind = "SKILL"
+
+            if mask == 1 then
+                local now = GetTime()
+                if pendingSkillTokens > 0 and now <= pendingSkillUntil then
+                    -- Consumed physical Skill-Token (e.g. Sinister Strike, Eviscerate, Mortal Strike, Aimed Shot)
+                    pendingSkillTokens = pendingSkillTokens - 1
+                    hitKind = "SKILL"
+                else
+                    -- Distinguish Physical Bleed DoT vs White Auto-Attack
+                    local hasBleed = UnitHasBleedDebuff(unit)
+                    if hasBleed then
+                        local isOffTarget = (unit ~= "target")
+                        local outOfMelee = false
+                        if CheckInteractDistance then
+                            local okD, close = pcall(CheckInteractDistance, unit, 3)
+                            if okD and not SafeBool(close) then
+                                outOfMelee = true
+                            end
+                        end
+                        -- Definite Bleed if ticking off-target or outside melee range; otherwise white Auto-Attack
+                        if isOffTarget or outOfMelee then
+                            hitKind = "BLEED"
+                        else
+                            hitKind = "AUTO"
+                        end
+                    else
+                        hitKind = "AUTO"
+                    end
+                end
+            end
+
+            NS:SpawnCombatNumber(cx, cy, amount, isCrit, false, schoolMask, nil, hitKind)
         elseif MISS_LABELS[act] then
-            NS:SpawnCombatNumber(cx, cy, nil, false, false, 1, MISS_LABELS[act])
+            NS:SpawnCombatNumber(cx, cy, nil, false, false, 1, MISS_LABELS[act], "AUTO")
         end
     end)
 
