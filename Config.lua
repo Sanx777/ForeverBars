@@ -346,6 +346,110 @@ local function BuildCombatTextControls(container, startY)
     note:SetText("Eigene Gaming-Fonts (Russo One, Anton, Bangers) + 3D-Schatten & CRIT!-Tag. Position X/Y wirkt sofort live!")
 end
 
+local function BuildPortraitControls(container, startY)
+    CreateCheckbox(container, "Eigenes Portrait (PlayerFrame) außerhalb des Kampfes ausblenden", 14, startY,
+        function() return NS.db.oocPortraitFade ~= false end,
+        function(v)
+            NS.db.oocPortraitFade = v
+            if NS.UpdatePortraitFade then NS:UpdatePortraitFade(false) end
+        end
+    )
+
+    local alphaLabel = container:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    alphaLabel:SetPoint("TOPLEFT", 18, startY - 38)
+    alphaLabel:SetText("Sichtbarkeit außer Kampf (0–100%):")
+
+    local alphaVal = container:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    alphaVal:SetPoint("LEFT", alphaLabel, "RIGHT", 10, 0)
+    table.insert(syncedControls, function()
+        local pct = math.max(0, math.min(100, tonumber(NS.db.oocPortraitAlpha) or 30))
+        if pct == 0 then
+            alphaVal:SetText("|cffff88660% (Unsichtbar)|r")
+        elseif pct == 100 then
+            alphaVal:SetText("|cff66ff88100% (Voll sichtbar)|r")
+        else
+            alphaVal:SetText(string.format("|cff44ccff%d%%|r", pct))
+        end
+    end)
+
+    -- Smooth 0..100% Slider
+    local slider = CreateFrame("Slider", nil, container, BackdropTemplateMixin and "BackdropTemplate" or nil)
+    slider:SetOrientation("HORIZONTAL")
+    slider:SetSize(320, 16)
+    slider:SetPoint("TOPLEFT", 20, startY - 64)
+    slider:SetMinMaxValues(0, 100)
+    slider:SetValueStep(5)
+    slider:SetObeyStepOnDrag(true)
+    if slider.SetBackdrop then
+        slider:SetBackdrop({
+            bgFile = "Interface\\Buttons\\WHITE8X8",
+            edgeFile = "Interface\\Buttons\\WHITE8X8",
+            edgeSize = 1,
+        })
+        slider:SetBackdropColor(0.10, 0.12, 0.16, 0.95)
+        slider:SetBackdropBorderColor(0.32, 0.42, 0.56, 1.0)
+    end
+    local thumb = slider:CreateTexture(nil, "OVERLAY")
+    thumb:SetSize(14, 18)
+    thumb:SetColorTexture(0.32, 0.78, 1.00, 1.0)
+    slider:SetThumbTexture(thumb)
+
+    local lowLbl = slider:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    lowLbl:SetPoint("TOPLEFT", slider, "BOTTOMLEFT", 0, -2)
+    lowLbl:SetText("0% (Unsichtbar)")
+
+    local highLbl = slider:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    highLbl:SetPoint("TOPRIGHT", slider, "BOTTOMRIGHT", 0, -2)
+    highLbl:SetText("100% (Voll)")
+
+    local updatingSlider = false
+    slider:SetScript("OnValueChanged", function(_, value)
+        if updatingSlider then return end
+        local pct = math.max(0, math.min(100, math.floor(value + 0.5)))
+        NS.db.oocPortraitAlpha = pct
+        NS.db.oocPortraitFade = true
+        if NS.UpdatePortraitFade then NS:UpdatePortraitFade(true) end
+        NS:SyncAllOptionControls()
+    end)
+    table.insert(syncedControls, function()
+        updatingSlider = true
+        slider:SetValue(math.max(0, math.min(100, tonumber(NS.db.oocPortraitAlpha) or 30)))
+        updatingSlider = false
+    end)
+
+    -- Quick Presets (0%, 20%, 40%, 60%, 100%)
+    local presets = { 0, 20, 40, 60, 100 }
+    local prevBtn = nil
+    for _, pct in ipairs(presets) do
+        local b = CreateBtn(container, pct .. "%", 58, 22, function()
+            NS.db.oocPortraitAlpha = pct
+            NS.db.oocPortraitFade = true
+            if NS.UpdatePortraitFade then NS:UpdatePortraitFade(true) end
+            NS:SyncAllOptionControls()
+        end)
+        if not prevBtn then
+            b:SetPoint("TOPLEFT", 20, startY - 102)
+        else
+            b:SetPoint("LEFT", prevBtn, "RIGHT", 6, 0)
+        end
+        prevBtn = b
+    end
+
+    CreateCheckbox(container, "Bei Mauszeiger über dem Portrait auf 100% aufblenden", 14, startY - 138,
+        function() return NS.db.oocPortraitMouseover ~= false end,
+        function(v)
+            NS.db.oocPortraitMouseover = v
+            if NS.UpdatePortraitFade then NS:UpdatePortraitFade(false) end
+        end
+    )
+
+    local pNote = container:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    pNote:SetPoint("TOPLEFT", 18, startY - 174)
+    pNote:SetPoint("RIGHT", -16, 0)
+    pNote:SetJustifyH("LEFT")
+    pNote:SetText("Sobald du einen Kampf startest, blendet dein Portrait sofort wieder auf 100% ein. Änderungen am Regler siehst du direkt live an deinem Portrait!")
+end
+
 -- =========================================================
 -- Quick Settings & Interactive Live Preview Panel (/fb)
 -- =========================================================
@@ -726,7 +830,7 @@ function NS:InitConfigUI()
     partyBtn:SetPoint("BOTTOMLEFT", 8, 8)
 
     -- =========================================================
-    -- 2 Clean Tabs: [HP-Balken] & [Combat-Text]
+    -- 3 Clean Tabs: [HP-Balken] | [Combat-Text] | [Portrait]
     -- =========================================================
     local tabBars = CreateFrame("Frame", nil, panel)
     tabBars:SetPoint("TOPLEFT", 0, -210)
@@ -739,30 +843,36 @@ function NS:InitConfigUI()
     BuildCombatTextControls(tabFCT, -4)
     tabFCT:Hide()
 
-    local tabBtnBars, tabBtnFCT
+    local tabPortrait = CreateFrame("Frame", nil, panel)
+    tabPortrait:SetPoint("TOPLEFT", 0, -210)
+    tabPortrait:SetPoint("BOTTOMRIGHT", 0, 26)
+    BuildPortraitControls(tabPortrait, -4)
+    tabPortrait:Hide()
+
+    local tabBtnBars, tabBtnFCT, tabBtnPortrait
     local function SelectTab(which)
-        if which == "FCT" then
-            tabBars:Hide()
-            tabFCT:Show()
-            tabBtnBars:Enable()
-            tabBtnFCT:Disable()
-        else
-            tabFCT:Hide()
-            tabBars:Show()
-            tabBtnFCT:Enable()
-            tabBtnBars:Disable()
-        end
+        tabBars:SetShown(which == "BARS")
+        tabFCT:SetShown(which == "FCT")
+        tabPortrait:SetShown(which == "PORTRAIT")
+        if which == "BARS" then tabBtnBars:Disable() else tabBtnBars:Enable() end
+        if which == "FCT" then tabBtnFCT:Disable() else tabBtnFCT:Enable() end
+        if which == "PORTRAIT" then tabBtnPortrait:Disable() else tabBtnPortrait:Enable() end
     end
 
-    tabBtnBars = CreateBtn(panel, "HP-Balken Einstellungen", 206, 24, function()
+    tabBtnBars = CreateBtn(panel, "HP-Balken", 136, 24, function()
         SelectTab("BARS")
     end)
     tabBtnBars:SetPoint("TOPLEFT", 16, -180)
 
-    tabBtnFCT = CreateBtn(panel, "Combat-Text (Schadenszahlen)", 206, 24, function()
+    tabBtnFCT = CreateBtn(panel, "Combat-Text", 136, 24, function()
         SelectTab("FCT")
     end)
-    tabBtnFCT:SetPoint("LEFT", tabBtnBars, "RIGHT", 10, 0)
+    tabBtnFCT:SetPoint("LEFT", tabBtnBars, "RIGHT", 7, 0)
+
+    tabBtnPortrait = CreateBtn(panel, "Portrait (Alpha)", 136, 24, function()
+        SelectTab("PORTRAIT")
+    end)
+    tabBtnPortrait:SetPoint("LEFT", tabBtnFCT, "RIGHT", 7, 0)
     SelectTab("BARS")
 
     local hint = panel:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
@@ -823,27 +933,35 @@ function NS:InitBlizzardOptions()
     BuildCombatTextControls(optFCT, -4)
     optFCT:Hide()
 
-    local obBars, obFCT
+    local optPortrait = CreateFrame("Frame", nil, opt)
+    optPortrait:SetPoint("TOPLEFT", 0, -86)
+    optPortrait:SetPoint("BOTTOMRIGHT", 0, 0)
+    BuildPortraitControls(optPortrait, -4)
+    optPortrait:Hide()
+
+    local obBars, obFCT, obPortrait
     local function SwitchOptTab(which)
-        if which == "FCT" then
-            optBars:Hide(); optFCT:Show()
-            obBars:Enable(); obFCT:Disable()
-        else
-            optFCT:Hide(); optBars:Show()
-            obFCT:Enable(); obBars:Disable()
-        end
+        optBars:SetShown(which == "BARS")
+        optFCT:SetShown(which == "FCT")
+        optPortrait:SetShown(which == "PORTRAIT")
+        if which == "BARS" then obBars:Disable() else obBars:Enable() end
+        if which == "FCT" then obFCT:Disable() else obFCT:Enable() end
+        if which == "PORTRAIT" then obPortrait:Disable() else obPortrait:Enable() end
     end
 
-    obBars = CreateBtn(opt, "HP-Balken", 140, 24, function() SwitchOptTab("BARS") end)
+    obBars = CreateBtn(opt, "HP-Balken", 110, 24, function() SwitchOptTab("BARS") end)
     obBars:SetPoint("TOPLEFT", 16, -54)
 
-    obFCT = CreateBtn(opt, "Combat-Text", 140, 24, function() SwitchOptTab("FCT") end)
-    obFCT:SetPoint("LEFT", obBars, "RIGHT", 8, 0)
+    obFCT = CreateBtn(opt, "Combat-Text", 110, 24, function() SwitchOptTab("FCT") end)
+    obFCT:SetPoint("LEFT", obBars, "RIGHT", 6, 0)
 
-    local openDemoBtn = CreateBtn(opt, "Live-Vorschau öffnen (/fb)", 190, 24, function()
+    obPortrait = CreateBtn(opt, "Portrait", 110, 24, function() SwitchOptTab("PORTRAIT") end)
+    obPortrait:SetPoint("LEFT", obFCT, "RIGHT", 6, 0)
+
+    local openDemoBtn = CreateBtn(opt, "Live-Vorschau (/fb)", 155, 24, function()
         NS:ToggleConfigUI()
     end)
-    openDemoBtn:SetPoint("LEFT", obFCT, "RIGHT", 16, 0)
+    openDemoBtn:SetPoint("LEFT", obPortrait, "RIGHT", 12, 0)
     SwitchOptTab("BARS")
 
     opt:SetScript("OnShow", function()

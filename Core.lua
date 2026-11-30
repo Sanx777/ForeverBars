@@ -1,7 +1,7 @@
 local ADDON_NAME, NS = ...
 _G.ForeverBars = NS
 
-NS.VERSION = "1.3.0"
+NS.VERSION = "1.4.0"
 NS.MEDIA_PATH = "Interface\\AddOns\\" .. ADDON_NAME .. "\\Media\\"
 
 -- =========================================================
@@ -66,6 +66,11 @@ local DEFAULTS = {
     fctCritGlow = true,    -- Goldener Starburst-Blitz hinter Crits
     fctCritSound = false,  -- Optionaler knackiger Crit-Sound
     fctHideBlizzard = true,-- Blendet doppelte Standard-WoW-Schadenszahlen aus
+
+    -- Player Portrait Out-of-Combat Transparency
+    oocPortraitFade = true,      -- PlayerFrame außerhalb des Kampfes transparent machen
+    oocPortraitAlpha = 30,       -- Sichtbarkeit außerhalb des Kampfes (0 = unsichtbar .. 100 = voll sichtbar)
+    oocPortraitMouseover = true, -- Bei Mouseover über dem Portrait auf 100% aufblenden
 
     showMinimap = true,
     minimapAngle = 210,
@@ -319,6 +324,97 @@ function NS:HasArmorShred(unit)
 end
 
 -- =========================================================
+-- Player Portrait Out-of-Combat Transparency (Zero Taint)
+-- =========================================================
+
+function NS:InitPortraitFade()
+    if self.portraitFrame then
+        return
+    end
+
+    local f = CreateFrame("Frame")
+    f:RegisterEvent("PLAYER_ENTERING_WORLD")
+    f:RegisterEvent("PLAYER_REGEN_DISABLED")
+    f:RegisterEvent("PLAYER_REGEN_ENABLED")
+
+    local inCombat = SafeBool(UnitAffectingCombat and UnitAffectingCombat("player"))
+    local currentAlpha = 1.0
+
+    local function GetDesiredPortraitAlpha()
+        if not NS.db or not NS.db.oocPortraitFade then
+            return 1.0
+        end
+        if inCombat or SafeBool(UnitAffectingCombat and UnitAffectingCombat("player")) then
+            return 1.0
+        end
+        if NS.db.oocPortraitMouseover ~= false and PlayerFrame and PlayerFrame.IsMouseOver then
+            local okH, hovering = pcall(PlayerFrame.IsMouseOver, PlayerFrame)
+            if okH and SafeBool(hovering) then
+                return 1.0
+            end
+        end
+        local pct = math.max(0, math.min(100, tonumber(NS.db.oocPortraitAlpha) or 30))
+        return pct / 100.0
+    end
+
+    local function ApplyAlpha(alpha)
+        if not PlayerFrame then
+            return
+        end
+        if PlayerFrame.IsForbidden then
+            local okF, forb = pcall(PlayerFrame.IsForbidden, PlayerFrame)
+            if not okF or forb then
+                return
+            end
+        end
+        pcall(PlayerFrame.SetAlpha, PlayerFrame, alpha)
+    end
+
+    function NS:UpdatePortraitFade(instant)
+        local target = GetDesiredPortraitAlpha()
+        if instant then
+            currentAlpha = target
+            ApplyAlpha(currentAlpha)
+        end
+    end
+
+    f:SetScript("OnEvent", function(_, event)
+        if event == "PLAYER_REGEN_DISABLED" then
+            inCombat = true
+        elseif event == "PLAYER_REGEN_ENABLED" then
+            inCombat = false
+        elseif event == "PLAYER_ENTERING_WORLD" then
+            inCombat = SafeBool(UnitAffectingCombat and UnitAffectingCombat("player"))
+            currentAlpha = GetDesiredPortraitAlpha()
+            ApplyAlpha(currentAlpha)
+        end
+    end)
+
+    f:SetScript("OnUpdate", function(_, elapsed)
+        if not PlayerFrame or not NS.db then
+            return
+        end
+        local target = GetDesiredPortraitAlpha()
+        if math.abs(currentAlpha - target) > 0.004 then
+            -- Fast snap-in when entering combat/hovering, smooth glide-out when leaving combat
+            local speed = (target > currentAlpha) and 6.5 or 3.2
+            if currentAlpha < target then
+                currentAlpha = math.min(target, currentAlpha + elapsed * speed)
+            else
+                currentAlpha = math.max(target, currentAlpha - elapsed * speed)
+            end
+            ApplyAlpha(currentAlpha)
+        elseif currentAlpha ~= target then
+            currentAlpha = target
+            ApplyAlpha(currentAlpha)
+        end
+    end)
+
+    self.portraitFrame = f
+    self:UpdatePortraitFade(true)
+end
+
+-- =========================================================
 -- Initialization & Slash Commands
 -- =========================================================
 
@@ -345,6 +441,9 @@ initFrame:SetScript("OnEvent", function(_, event, arg1)
         end
         if NS.InitCombatText then
             NS:InitCombatText()
+        end
+        if NS.InitPortraitFade then
+            NS:InitPortraitFade()
         end
         if NS.InitConfigUI then
             NS:InitConfigUI()
@@ -374,6 +473,18 @@ SlashCmdList["FOREVERBARS"] = function(msg)
     elseif cmd == "options" or cmd == "optionen" or cmd == "settings" then
         if NS.OpenBlizzardOptions then
             NS:OpenBlizzardOptions()
+        end
+    elseif cmd == "portrait" or cmd == "alpha" then
+        local pct = tonumber(rest)
+        if pct then
+            pct = math.max(0, math.min(100, math.floor(pct + 0.5)))
+            NS.db.oocPortraitFade = true
+            NS.db.oocPortraitAlpha = pct
+            if NS.UpdatePortraitFade then NS:UpdatePortraitFade(true) end
+            if NS.SyncAllOptionControls then NS:SyncAllOptionControls() end
+            NS:Print(string.format("Portrait-Sichtbarkeit außerhalb des Kampfes: |cff44ccff%d%%|r", pct))
+        else
+            NS:Print("Nutzung: |cffffd100/fb portrait 0|r bis |cffffd100100|r (z. B. 30 für 30% Sichtbarkeit).")
         end
     elseif cmd == "minimap" then
         NS.db.showMinimap = not NS.db.showMinimap

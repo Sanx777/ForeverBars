@@ -10,7 +10,8 @@ Erweitert die Namensplaketten (`V` / `Shift+V`) in **World of Warcraft: Forever*
 - **Schwimmendes Ende & Schadens-Nachlauf:** 6-Frame-Flüssigkeitswelle am rechten Rand der HP-Bar (Position & Breite manuell justierbar, bei 100 % HP automatisch deaktiviert) + weich nachgleitender Schadens-Balken — passt sich automatisch der Einheitenfarbe an (**Rot** feindlich, **Gelb** neutral, **Hellblau** Gruppe, **Grün** freundlich, **Grau** getapped).
 - **Armor-Shred-Effekt:** Zerrissene/rissige HP-Bar + zersplittertes Schild-Icon bei Rüstungs-Debuffs (*Rüstung zerreißen / Sunder Armor*, *Rüstung schwächen / Expose Armor*, *Feenfeuer / Faerie Fire*, *Fluch der Tollkühnheit* u. a.).
 - **Crit-Wackeln & Tod-Zerspringen:** Bei kritischen Treffern wackelt die Anzeige kurz und blitzt golden auf; beim Tod eines Gegners zerspringt die HP-Bar in 12 fliegende Splitter mit Schwerkraft-Animation.
-- **Satisfying Floating Combat-Text:** Wuchtige Schadenszahlen mit eigenen Gaming-Schriftarten (*Russo One*, *Anton*, *Bangers* — SIL OFL), 3D-Schatten-Extrusion, **`CRIT!`**-Header, elastischem Pop-In-Overshoot, Zauberschul-Farben, manuell verschiebbarer X/Y-Position, 3 Flugbahnen (*Springbrunnen-Bogen*, *Klassisch*, *Radial-Explosion*), goldenem **Starburst-Lichtblitz** und optionalem Crit-Sound.
+- **Satisfying Floating Combat-Text:** Wuchtige Schadenszahlen (skalierbar bis `400 %`) mit 7 Schriftarten (*Russo One*, *Anton*, *Bangers*, *Morpheus*, *Friz*, *Arial*, *Skurri*), 3D-Schatten-Extrusion, **`CRIT!`**-Header, 4 Flugbahnen, manuell verschiebbarer X/Y-Position, goldenem **Starburst-Lichtblitz** und optionalem Crit-Sound.
+- **Portrait-Transparenz außerhalb des Kampfes:** Blendet dein eigenes `PlayerFrame`-Portrait außerhalb des Kampfes sanft auf **0 % – 100 %** Sichtbarkeit ab (inkl. Schieberegler, Schnell-Presets und Mouseover-Aufblenden) — im Kampf sofort wieder 100 % sichtbar.
 - **Einstellungen & Minimap-Icon:** Vollständig integriert unter **ESC → Optionen → AddOns → ForeverBars**, über das verschiebbare **Minimap-Icon** oben rechts sowie über **`/fb`** (inkl. interaktiver Live-Vorschau).
 
 ## Installation
@@ -24,7 +25,7 @@ Erweitert die Namensplaketten (`V` / `Shift+V`) in **World of Warcraft: Forever*
    ```
 
 ### Option B: Manuell per fertiger Release-ZIP (ohne Umbenennen)
-1. Lade unter [**Releases**](https://github.com/Sanx777/ForeverBars/releases/latest) die aktuelle **`ForeverBars-v1.3.0.zip`** herunter.
+1. Lade unter [**Releases**](https://github.com/Sanx777/ForeverBars/releases/latest) die aktuelle **`ForeverBars-v1.4.0.zip`** herunter.
 2. Entpacke den Ordner `ForeverBars` direkt nach:
    ```text
    World of Warcraft\_forever_\Interface\AddOns\
