@@ -280,34 +280,50 @@ function NS:SpawnCombatNumber(cx, cy, rawAmount, isCrit, isHeal, schoolMask, lab
     p.elapsed = 0
     p.isCrit = isCrit
     p.style = style
-    p.baseX = cx + offX + math.random(-10, 14)
-    p.baseY = cy + offY + (isCrit and 16 or 6)
+    p.baseX = cx + offX
+    p.baseY = cy + offY
     p.x = 0
     p.y = 0
+    p.drag = 0
 
     if style == "RISING" then
-        p.duration = isCrit and 1.30 or 0.95
-        p.vx = sideFlip * (isCrit and 8 or (14 + math.random(0, 12)))
-        p.vy = isCrit and 86 or 70
+        -- Straight vertical elevator column (zero horizontal drift, zero gravity!)
+        p.duration = isCrit and 1.35 or 1.05
+        p.baseX = cx + offX + (sideFlip * 14)
+        p.baseY = cy + offY
+        p.vx = 0
+        p.vy = isCrit and 115 or 100
         p.gravity = 0
+        p.drag = 0
     elseif style == "EXPLODE" then
-        p.duration = isCrit and 1.20 or 0.90
-        local ang = math.rad(isCrit and (75 + math.random(-20, 20)) or (72 + sideFlip * math.random(18, 48)))
-        local spd = isCrit and 150 or (110 + math.random(0, 38))
+        -- True 360-degree radial arcade burst with snappy mid-air brake!
+        p.duration = isCrit and 1.25 or 0.95
+        local ang = math.rad(math.random(0, 359))
+        local spd = isCrit and math.random(250, 330) or math.random(190, 290)
         p.vx = math.cos(ang) * spd
         p.vy = math.sin(ang) * spd
-        p.gravity = 215
+        p.gravity = 0
+        p.drag = 4.2
+    elseif style == "SLIDE_RIGHT" then
+        -- Catapulted sharply sideways to the right with smooth friction brake!
+        p.duration = isCrit and 1.25 or 0.92
+        p.baseY = cy + offY + (sideFlip * math.random(6, 22))
+        p.vx = isCrit and 340 or math.random(240, 310)
+        p.vy = math.random(-20, 28)
+        p.gravity = 0
+        p.drag = 3.6
     else
-        -- FOUNTAIN: Arcs cleanly outward & slightly right so it stays clear of the mob's bar!
-        p.duration = isCrit and 1.36 or 1.04
+        -- FOUNTAIN: High dramatic parabolic fountain arc (shoots WAY up & falls down!)
+        p.duration = isCrit and 1.38 or 1.10
+        local dir = sideFlip
         if isCrit then
-            p.vx = (offX >= 0 and 1 or -1) * (18 + math.random(0, 22)) + (sideFlip * 10)
-            p.vy = 158 + math.random(0, 24)
-            p.gravity = 250
+            p.vx = dir * math.random(60, 95)
+            p.vy = math.random(240, 285)
+            p.gravity = 520
         else
-            p.vx = (offX >= 0 and 24 or -24) + (sideFlip * (24 + math.random(0, 22)))
-            p.vy = 118 + math.random(0, 26)
-            p.gravity = 280
+            p.vx = dir * math.random(85, 140)
+            p.vy = math.random(205, 255)
+            p.gravity = 580
         end
     end
 
@@ -460,9 +476,14 @@ function NS:InitCombatText()
                     end
                 end
 
-                -- 3. Motion physics (Crits hang visibly near apex!)
-                local timeScale = (p.isCrit and t > 0.22 and t < 0.65) and 0.25 or 1.0
+                -- 3. Motion physics (gravity OR exponential air-drag brake depending on flight style!)
+                local timeScale = (p.isCrit and p.style == "FOUNTAIN" and t > 0.28 and t < 0.58) and 0.30 or 1.0
                 local dt = elapsed * timeScale
+                if p.drag and p.drag > 0 then
+                    local damp = math.max(0, 1.0 - (p.drag * dt))
+                    p.vx = p.vx * damp
+                    p.vy = p.vy * damp
+                end
                 p.vy = p.vy - (p.gravity * dt)
                 p.x = p.x + (p.vx * dt)
                 p.y = p.y + (p.vy * dt)

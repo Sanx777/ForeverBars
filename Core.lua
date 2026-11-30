@@ -72,16 +72,20 @@ local DEFAULTS = {
 }
 
 NS.FCT_STYLES = {
-    { key = "FOUNTAIN", label = "Springbrunnen-Bogen (Diablo/LoL)" },
-    { key = "RISING",   label = "Klassisch aufsteigend" },
-    { key = "EXPLODE",  label = "Radial-Explosion (Arcade)" },
+    { key = "FOUNTAIN",    label = "Springbrunnen-Bogen (Hoch & Runter)" },
+    { key = "RISING",      label = "Schnurgerade nach oben" },
+    { key = "EXPLODE",     label = "360° Arcade-Explosion" },
+    { key = "SLIDE_RIGHT", label = "Seitlich rauskatapultiert (->)" },
 }
 
 NS.FCT_FONTS = {
-    { key = "RUSSO",   label = "Russo One (Modern Gaming)",  path = NS.MEDIA_PATH .. "Fonts\\RussoOne.ttf" },
-    { key = "ANTON",   label = "Anton (Wuchtig / Lost Ark)", path = NS.MEDIA_PATH .. "Fonts\\Anton.ttf" },
-    { key = "BANGERS", label = "Bangers (Comic / Arcade)",   path = NS.MEDIA_PATH .. "Fonts\\Bangers.ttf" },
-    { key = "SKURRI",  label = "Skurri (WoW Klassisch)",     path = "Fonts\\skurri.ttf" },
+    { key = "RUSSO",    label = "Russo One (Modern Gaming)",  path = NS.MEDIA_PATH .. "Fonts\\RussoOne.ttf" },
+    { key = "ANTON",    label = "Anton (Wuchtig / Lost Ark)", path = NS.MEDIA_PATH .. "Fonts\\Anton.ttf" },
+    { key = "BANGERS",  label = "Bangers (Comic / Arcade)",   path = NS.MEDIA_PATH .. "Fonts\\Bangers.ttf" },
+    { key = "MORPHEUS", label = "Morpheus (RPG)",             path = "Fonts\\MORPHEUS.TTF" },
+    { key = "FRIZ",     label = "Friz (WoW Klassisch)",       path = "Fonts\\FRIZQT__.TTF" },
+    { key = "ARIAL",    label = "Arial (Modern)",             path = "Fonts\\ARIALN.TTF" },
+    { key = "SKURRI",   label = "Skurri (WoW Wuchtig)",       path = "Fonts\\skurri.ttf" },
 }
 
 NS.TICK_MODES = {

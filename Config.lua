@@ -227,6 +227,7 @@ local function BuildCombatTextControls(container, startY)
     local styleBtn = CreateBtn(container, "", 265, 22, function()
         NS.db.fctStyle = CycleKey(NS.FCT_STYLES, NS.db.fctStyle or "FOUNTAIN")
         NS:SyncAllOptionControls()
+        if NS.FirePreviewBurst then NS:FirePreviewBurst() end
     end)
     styleBtn:SetPoint("LEFT", styleLabel, "RIGHT", 10, 0)
     table.insert(syncedControls, function()
@@ -240,6 +241,7 @@ local function BuildCombatTextControls(container, startY)
     local fontBtn = CreateBtn(container, "", 265, 22, function()
         NS.db.fctFont = CycleKey(NS.FCT_FONTS, NS.db.fctFont or "RUSSO")
         NS:SyncAllOptionControls()
+        if NS.FirePreviewBurst then NS:FirePreviewBurst() end
     end)
     fontBtn:SetPoint("LEFT", fontLabel, "RIGHT", 36, 0)
     table.insert(syncedControls, function()
@@ -631,6 +633,20 @@ function NS:InitConfigUI()
         local cx, cy = GetDemoScreenCenter()
         if cx and cy and NS.SpawnCombatNumber then
             NS:SpawnCombatNumber(cx, cy + 12, dmg, isCrit, false, school or DEMO_SCHOOLS[math.random(#DEMO_SCHOOLS)], nil)
+        end
+    end
+
+    function NS:FirePreviewBurst()
+        if not panel:IsShown() then
+            return
+        end
+        local schools = { 4, 16, 32 }
+        for i = 1, 3 do
+            C_Timer.After((i - 1) * 0.14, function()
+                if panel:IsShown() then
+                    TriggerDemoHit(i == 3, schools[i])
+                end
+            end)
         end
     end
 
