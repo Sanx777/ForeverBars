@@ -378,11 +378,79 @@ function NS:InitCombatText()
     local f = CreateFrame("Frame")
     f:RegisterEvent("UNIT_COMBAT")
     f:RegisterEvent("PLAYER_ENTERING_WORLD")
+    f:RegisterEvent("PLAYER_REGEN_DISABLED")
     f:RegisterEvent("PLAYER_REGEN_ENABLED")
+    f:RegisterEvent("UNIT_SPELLCAST_SENT")
+    f:RegisterEvent("UNIT_SPELLCAST_SUCCEEDED")
+
+    local lastPlayerActionAt = 0
+    local lastCombatExitAt = 0
+    local inPlayerCombat = false
+
+    local function IsPlayerEngagedWithUnit(unit)
+        local now = GetTime()
+        local combatNow = inPlayerCombat or SafeBool(UnitAffectingCombat and UnitAffectingCombat("player"))
+        local recentCast = (now - lastPlayerActionAt) <= 2.2
+        local recentCombatExit = (now - lastCombatExitAt) <= 0.65
+
+        -- Completely suppress numbers when you are out of combat and didn't just attack/finish a mob
+        if not combatNow and not recentCast and not recentCombatExit then
+            return false
+        end
+
+        -- Never show damage dealt by unrelated players on mobs tapped by someone else
+        local okTap, tapDenied = pcall(UnitIsTapDenied, unit)
+        if okTap and SafeBool(tapDenied) then
+            return false
+        end
+
+        -- Your own active target passes when you are engaged
+        if unit == "target" then
+            if combatNow or recentCombatExit then
+                return true
+            end
+            -- Out of combat with a recent cast: only if mob is not fighting someone else untouched by us
+            local okThreat, threat = pcall(UnitThreatSituation, "player", unit)
+            if okThreat and SafeNumber(threat) ~= nil then
+                return true
+            end
+            local okMobC, mobCombat = pcall(UnitAffectingCombat, unit)
+            return (not okMobC) or (not SafeBool(mobCombat)) or recentCast
+        end
+
+        -- For non-target nameplates (AoE/cleave/DoTs), require actual player threat or mob targeting player/pet
+        local okThreat, threat = pcall(UnitThreatSituation, "player", unit)
+        if okThreat and SafeNumber(threat) ~= nil then
+            return true
+        end
+        local okTgt, targetsMe = pcall(UnitIsUnit, unit .. "target", "player")
+        if okTgt and SafeBool(targetsMe) then
+            return true
+        end
+        local okPet, targetsPet = pcall(UnitIsUnit, unit .. "target", "pet")
+        if okPet and SafeBool(targetsPet) then
+            return true
+        end
+        return false
+    end
 
     f:SetScript("OnEvent", function(_, event, unit, action, flagText, amount, schoolMask)
-        if event == "PLAYER_ENTERING_WORLD" or event == "PLAYER_REGEN_ENABLED" then
+        if event == "PLAYER_ENTERING_WORLD" then
+            inPlayerCombat = SafeBool(UnitAffectingCombat and UnitAffectingCombat("player"))
             NS:ApplyBlizzardFCTCVar()
+            return
+        elseif event == "PLAYER_REGEN_DISABLED" then
+            inPlayerCombat = true
+            return
+        elseif event == "PLAYER_REGEN_ENABLED" then
+            inPlayerCombat = false
+            lastCombatExitAt = GetTime()
+            NS:ApplyBlizzardFCTCVar()
+            return
+        elseif event == "UNIT_SPELLCAST_SENT" or event == "UNIT_SPELLCAST_SUCCEEDED" then
+            if unit == "player" then
+                lastPlayerActionAt = GetTime()
+            end
             return
         end
 
@@ -406,6 +474,10 @@ function NS:InitCombatText()
         local okEnemy, isEnemy = pcall(UnitIsEnemy, "player", unit)
         local okAttack, canAttack = pcall(UnitCanAttack, "player", unit)
         if not ((okEnemy and SafeBool(isEnemy)) or (okAttack and SafeBool(canAttack))) then
+            return
+        end
+
+        if not IsPlayerEngagedWithUnit(unit) then
             return
         end
 
