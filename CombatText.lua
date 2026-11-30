@@ -107,7 +107,7 @@ local function AcquirePopup()
     p:SetFrameStrata("HIGH")
     p:SetFrameLevel(30)
     p:EnableMouse(false)
-    p:SetSize(200, 88)
+    p:SetSize(420, 180)
 
     -- Layer 1: Radiant Starburst / Soft Glow behind the number
     local burst = p:CreateTexture(nil, "ARTWORK", nil, 1)
@@ -182,11 +182,11 @@ function NS:SpawnCombatNumber(cx, cy, rawAmount, isCrit, isHeal, schoolMask, lab
 
     local p = AcquirePopup()
     local fontPath = GetActiveFontPath()
-    local userScale = math.max(0.65, math.min(2.0, self.db.fctScale or 1.1))
+    local userScale = math.max(0.60, math.min(4.0, self.db.fctScale or 1.1))
 
-    local baseSize = isCrit and 34 or 21
+    local baseSize = isCrit and 36 or 22
     if labelOverride then
-        baseSize = 14
+        baseSize = 15
     end
 
     local num = SafeNumber(rawAmount)
@@ -209,7 +209,11 @@ function NS:SpawnCombatNumber(cx, cy, rawAmount, isCrit, isHeal, schoolMask, lab
         end
     end
 
-    local finalFontSize = math.max(11, math.min(60, math.floor(baseSize * userScale + 0.5)))
+    local desiredPx = math.max(11, math.floor(baseSize * userScale + 0.5))
+    -- Rasterize natively up to 72px for razor-sharp FreeType glyphs, then multiply frame scale smoothly beyond 72px!
+    local finalFontSize = math.min(72, desiredPx)
+    p.sizeMult = desiredPx / finalFontSize
+
     SafeSetFont(p.text, fontPath, finalFontSize, "THICKOUTLINE")
     SafeSetFont(p.shadowText, fontPath, finalFontSize, "THICKOUTLINE")
 
@@ -327,7 +331,7 @@ function NS:SpawnCombatNumber(cx, cy, rawAmount, isCrit, isHeal, schoolMask, lab
         end
     end
 
-    local initScale = 0.52
+    local initScale = 0.52 * (p.sizeMult or 1.0)
     p:SetFrameLevel(isCrit and 45 or 30)
     p:SetScale(initScale)
     p:SetAlpha(1.0)
@@ -455,7 +459,7 @@ function NS:InitCombatText()
                         scale = 1.00 - ((t - 0.15) / (dur - 0.15)) * 0.08
                     end
                 end
-                local s = math.max(0.1, scale)
+                local s = math.max(0.1, scale * (p.sizeMult or 1.0))
                 p:SetScale(s)
 
                 -- 2. Starburst halo / glow fade

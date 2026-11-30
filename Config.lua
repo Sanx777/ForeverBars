@@ -253,8 +253,9 @@ local function BuildCombatTextControls(container, startY)
     scaleLabel:SetText("Zahlen-Größe:")
 
     local sMinus = CreateBtn(container, "-", 28, 22, function()
-        NS.db.fctScale = math.max(0.7, math.floor(((NS.db.fctScale or 1.1) - 0.1) * 10 + 0.5) / 10)
+        NS.db.fctScale = math.max(0.6, math.floor(((NS.db.fctScale or 1.1) - 0.2) * 10 + 0.5) / 10)
         NS:SyncAllOptionControls()
+        if NS.FirePreviewBurst then NS:FirePreviewBurst() end
     end)
     sMinus:SetPoint("LEFT", scaleLabel, "RIGHT", 16, 0)
 
@@ -267,8 +268,9 @@ local function BuildCombatTextControls(container, startY)
     end)
 
     local sPlus = CreateBtn(container, "+", 28, 22, function()
-        NS.db.fctScale = math.min(1.8, math.floor(((NS.db.fctScale or 1.1) + 0.1) * 10 + 0.5) / 10)
+        NS.db.fctScale = math.min(4.0, math.floor(((NS.db.fctScale or 1.1) + 0.2) * 10 + 0.5) / 10)
         NS:SyncAllOptionControls()
+        if NS.FirePreviewBurst then NS:FirePreviewBurst() end
     end)
     sPlus:SetPoint("LEFT", scaleVal, "RIGHT", 4, 0)
 
