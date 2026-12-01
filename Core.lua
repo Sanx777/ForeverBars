@@ -1,7 +1,7 @@
 local ADDON_NAME, NS = ...
 _G.ForeverBars = NS
 
-NS.VERSION = "1.5.0"
+NS.VERSION = "1.6.0"
 NS.MEDIA_PATH = "Interface\\AddOns\\" .. ADDON_NAME .. "\\Media\\"
 
 -- =========================================================
@@ -58,16 +58,21 @@ local DEFAULTS = {
 
     -- Satisfying Floating Combat Text
     fctEnabled = true,
+    fctAnchorMode = "MOB", -- "MOB" (3D am Gegner / Nameplate) | "CENTER" (Bildschirmmitte / Held)
     fctStyle = "FOUNTAIN", -- "FOUNTAIN" | "RISING" | "EXPLODE" | "SLIDE_RIGHT"
     fctFont = "RUSSO",     -- "RUSSO" | "ANTON" | "BANGERS" | "MORPHEUS" | "FRIZ" | "ARIAL" | "SKURRI"
     fctScale = 1.1,        -- 0.6 .. 4.0
-    fctOffsetX = 60,       -- Manuelle X-Position relativ zum Gegner (-200 .. +250, Standard rechts!)
-    fctOffsetY = 18,       -- Manuelle Y-Position relativ zum Gegner (-100 .. +180)
+    fctOffsetX = 0,        -- Manuelle X-Position relativ zum Gegner (-200 .. +250)
+    fctOffsetY = 22,       -- Manuelle Y-Position relativ zum Gegner (-100 .. +180)
     fctSkillColor = "GOLD",-- Besondere Farbe für physische Skills ("GOLD" | "ORANGE" | "CYAN" | "CRIMSON")
     fctDimAutoAttacks = true, -- Normale Auto-Attacks dezent weiß & etwas kleiner als Skills
     fctCritGlow = true,    -- Goldener Starburst-Blitz hinter Crits
     fctCritSound = false,  -- Optionaler knackiger Crit-Sound
     fctHideBlizzard = true,-- Blendet doppelte Standard-WoW-Schadenszahlen aus
+
+    -- Hit / Miss / Parry Statistics Chat Window
+    hitStatsEnabled = true,
+    hitStatsTabName = "Treffer %",
 
     -- Player Portrait Out-of-Combat Transparency
     oocPortraitFade = true,      -- PlayerFrame außerhalb des Kampfes transparent machen
@@ -76,6 +81,11 @@ local DEFAULTS = {
 
     showMinimap = true,
     minimapAngle = 210,
+}
+
+NS.FCT_ANCHOR_MODES = {
+    { key = "MOB",    label = "Direkt am Gegner (Nameplate / 3D)" },
+    { key = "CENTER", label = "Bildschirmmitte (Am Helden)" },
 }
 
 NS.FCT_STYLES = {
@@ -445,11 +455,23 @@ initFrame:SetScript("OnEvent", function(_, event, arg1)
             NS.db.migratedFonts130 = true
         end
 
+        if not NS.db.migratedMobAnchor160 then
+            NS.db.fctAnchorMode = "MOB"
+            if NS.db.fctOffsetX == 60 then
+                NS.db.fctOffsetX = 0
+                NS.db.fctOffsetY = 22
+            end
+            NS.db.migratedMobAnchor160 = true
+        end
+
         if NS.InitNameplates then
             NS:InitNameplates()
         end
         if NS.InitCombatText then
             NS:InitCombatText()
+        end
+        if NS.InitHitStatsChat then
+            NS:InitHitStatsChat()
         end
         if NS.InitPortraitFade then
             NS:InitPortraitFade()
@@ -494,6 +516,22 @@ SlashCmdList["FOREVERBARS"] = function(msg)
             NS:Print(string.format("Portrait-Sichtbarkeit außerhalb des Kampfes: |cff44ccff%d%%|r", pct))
         else
             NS:Print("Nutzung: |cffffd100/fb portrait 0|r bis |cffffd100100|r (z. B. 30 für 30% Sichtbarkeit).")
+        end
+    elseif cmd == "stats" or cmd == "treffer" then
+        if rest == "reset" or rest == "clear" then
+            if NS.ResetHitStats then NS:ResetHitStats() end
+            NS:Print("Treffer-Statistik wurde zurückgesetzt.")
+        else
+            NS.db.hitStatsEnabled = true
+            if NS.EnsureHitStatsChatWindow then
+                local cf = NS:EnsureHitStatsChatWindow(true)
+                if cf then
+                    NS:RenderHitStatsChat(true)
+                else
+                    NS:Print("Im Kampf kann kein neues Chat-Fenster erstellt werden — bitte kurz außer Kampf versuchen.")
+                end
+            end
+            if NS.SyncAllOptionControls then NS:SyncAllOptionControls() end
         end
     elseif cmd == "minimap" then
         NS.db.showMinimap = not NS.db.showMinimap

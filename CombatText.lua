@@ -264,11 +264,11 @@ function NS:ApplyBlizzardFCTCVar()
     end
 end
 
-function NS:SpawnCombatNumber(cx, cy, rawAmount, isCrit, isHeal, schoolMask, labelOverride, hitKind)
+function NS:SpawnCombatNumber(cx, cy, rawAmount, isCrit, isHeal, schoolMask, labelOverride, hitKind, anchorFrame)
     if not self.db or not self.db.fctEnabled then
         return
     end
-    if not cx or not cy then
+    if not anchorFrame and (not cx or not cy) then
         return
     end
 
@@ -373,27 +373,45 @@ function NS:SpawnCombatNumber(cx, cy, rawAmount, isCrit, isHeal, schoolMask, lab
         pcall(PlaySound, CRIT_SOUND_ID, "SFX")
     end
 
-    -- Apply manual user X & Y offsets (default shifted nicely to the RIGHT!)
-    local offX = (self.db.fctOffsetX ~= nil) and self.db.fctOffsetX or 60
-    local offY = (self.db.fctOffsetY ~= nil) and self.db.fctOffsetY or 18
+    -- Apply manual user X & Y offsets (default centered nicely above the mob's nameplate!)
+    local offX = (self.db.fctOffsetX ~= nil) and self.db.fctOffsetX or 0
+    local offY = (self.db.fctOffsetY ~= nil) and self.db.fctOffsetY or 22
 
     sideFlip = -sideFlip
     local style = self.db.fctStyle or "FOUNTAIN"
 
+    local extraX = 0
+    local extraY = 0
+    if style == "RISING" then
+        extraX = sideFlip * 14
+    elseif style == "SLIDE_RIGHT" then
+        extraY = sideFlip * math.random(6, 22)
+    end
+
     p.elapsed = 0
     p.isCrit = isCrit
     p.style = style
-    p.baseX = cx + offX
-    p.baseY = cy + offY
+    p.offX = offX + extraX
+    p.offY = offY + extraY
+    p.baseX = (cx or 0) + p.offX
+    p.baseY = (cy or 0) + p.offY
+    p.hasCachedPos = (cx ~= nil and cy ~= nil)
     p.x = 0
     p.y = 0
     p.drag = 0
 
+    local useMobAnchor = (anchorFrame ~= nil) and (self.db.fctAnchorMode ~= "CENTER")
+    if useMobAnchor then
+        p.anchorFrame = anchorFrame
+        p.anchorSeq = anchorFrame.attachSeq
+    else
+        p.anchorFrame = nil
+        p.anchorSeq = nil
+    end
+
     if style == "RISING" then
         -- Straight vertical elevator column (zero horizontal drift, zero gravity!)
         p.duration = isCrit and 1.35 or 1.05
-        p.baseX = cx + offX + (sideFlip * 14)
-        p.baseY = cy + offY
         p.vx = 0
         p.vy = isCrit and 115 or 100
         p.gravity = 0
@@ -410,7 +428,6 @@ function NS:SpawnCombatNumber(cx, cy, rawAmount, isCrit, isHeal, schoolMask, lab
     elseif style == "SLIDE_RIGHT" then
         -- Catapulted sharply sideways to the right with smooth friction brake!
         p.duration = isCrit and 1.25 or 0.92
-        p.baseY = cy + offY + (sideFlip * math.random(6, 22))
         p.vx = isCrit and 340 or math.random(240, 310)
         p.vy = math.random(-20, 28)
         p.gravity = 0
@@ -435,34 +452,53 @@ function NS:SpawnCombatNumber(cx, cy, rawAmount, isCrit, isHeal, schoolMask, lab
     p:SetScale(initScale)
     p:SetAlpha(1.0)
     p:ClearAllPoints()
-    p:SetPoint("CENTER", UIParent, "BOTTOMLEFT", p.baseX / initScale, p.baseY / initScale)
+    if p.anchorFrame then
+        local okSet = pcall(p.SetPoint, p, "CENTER", p.anchorFrame, "CENTER", p.offX / initScale, p.offY / initScale)
+        if not okSet then
+            p.anchorFrame = nil
+            p.anchorSeq = nil
+            p:SetPoint("CENTER", UIParent, "BOTTOMLEFT", p.baseX / initScale, p.baseY / initScale)
+        end
+    else
+        p:SetPoint("CENTER", UIParent, "BOTTOMLEFT", p.baseX / initScale, p.baseY / initScale)
+    end
     p:Show()
     table.insert(activePopups, p)
 end
 
 -- =========================================================
--- Resolve Spawn Position on Enemy Nameplate (or Screen Fallback)
+-- Resolve Live 3D Mob Nameplate Anchor + Fallback Screen Pos
 -- =========================================================
 
-local function GetUnitSpawnPosition(unit)
+local function GetUnitSpawnTarget(unit)
     local uiScale = (UIParent and UIParent:GetEffectiveScale()) or 1
-    if unit and not IsSecret(unit) and C_NamePlate and C_NamePlate.GetNamePlateForUnit then
-        local okP, np = pcall(C_NamePlate.GetNamePlateForUnit, unit, false)
-        if okP and np and (not np.IsForbidden or not np:IsForbidden()) then
-            local okC, bx, by = pcall(np.GetCenter, np)
-            local okS, bScale = pcall(np.GetEffectiveScale, np)
-            bx = okC and SafeNumber(bx) or nil
-            by = okC and SafeNumber(by) or nil
-            bScale = okS and SafeNumber(bScale) or uiScale
-            if bx and by and uiScale > 0 then
-                local r = bScale / uiScale
-                return bx * r, by * r
-            end
-        end
-    end
     local sw = (UIParent and UIParent:GetWidth()) or 1280
     local sh = (UIParent and UIParent:GetHeight()) or 720
-    return sw * 0.5, sh * 0.56
+    local fallbackX, fallbackY = sw * 0.5, sh * 0.56
+
+    if NS.db and NS.db.fctAnchorMode == "CENTER" then
+        return fallbackX, fallbackY, nil
+    end
+
+    local anchor = NS.GetAnchorForUnit and NS:GetAnchorForUnit(unit) or nil
+    if anchor then
+        local okC, bx, by = pcall(anchor.GetCenter, anchor)
+        local okS, bScale = pcall(anchor.GetEffectiveScale, anchor)
+        bx = okC and SafeNumber(bx) or nil
+        by = okC and SafeNumber(by) or nil
+        bScale = okS and SafeNumber(bScale) or uiScale
+        if bx and by and uiScale > 0 then
+            local r = bScale / uiScale
+            return bx * r, by * r, anchor
+        end
+        if anchor.lastScreenX and anchor.lastScreenY then
+            return anchor.lastScreenX, anchor.lastScreenY, anchor
+        end
+        -- Even when GetCenter() returns Secret Values in combat, direct SetPoint to anchor works natively in C++!
+        return fallbackX, fallbackY, anchor
+    end
+
+    return fallbackX, fallbackY, nil
 end
 
 -- =========================================================
@@ -539,14 +575,28 @@ function NS:InitCombatText()
         if event == "PLAYER_ENTERING_WORLD" then
             inPlayerCombat = SafeBool(UnitAffectingCombat and UnitAffectingCombat("player"))
             NS:ApplyBlizzardFCTCVar()
+            if NS.db and NS.db.hitStatsEnabled ~= false and C_Timer and C_Timer.After then
+                C_Timer.After(1.2, function()
+                    if NS.db and NS.db.hitStatsEnabled ~= false and NS.EnsureHitStatsChatWindow then
+                        NS:EnsureHitStatsChatWindow(false)
+                        NS:RenderHitStatsChat(true)
+                    end
+                end)
+            end
             return
         elseif event == "PLAYER_REGEN_DISABLED" then
             inPlayerCombat = true
+            if NS.BeginHitStatsFight then
+                NS:BeginHitStatsFight()
+            end
             return
         elseif event == "PLAYER_REGEN_ENABLED" then
             inPlayerCombat = false
             lastCombatExitAt = GetTime()
             NS:ApplyBlizzardFCTCVar()
+            if NS.RenderHitStatsChat then
+                NS:RenderHitStatsChat(true)
+            end
             return
         elseif event == "UNIT_SPELLCAST_SENT" or event == "UNIT_SPELLCAST_SUCCEEDED" then
             if unit == "player" then
@@ -566,7 +616,10 @@ function NS:InitCombatText()
             return
         end
 
-        if event ~= "UNIT_COMBAT" or not NS.db or not NS.db.fctEnabled then
+        if event ~= "UNIT_COMBAT" or not NS.db then
+            return
+        end
+        if not NS.db.fctEnabled and NS.db.hitStatsEnabled == false then
             return
         end
         if not unit or IsSecret(unit) or unit == "player" then
@@ -599,7 +652,7 @@ function NS:InitCombatText()
             return
         end
 
-        local cx, cy = GetUnitSpawnPosition(unit)
+        local cx, cy, anchorFrame = GetUnitSpawnTarget(unit)
         if act == "WOUND" then
             local isCrit = string.find(string.upper(flag), "CRIT", 1, true) ~= nil
             local mask = SafeNumber(schoolMask) or 1
@@ -635,9 +688,19 @@ function NS:InitCombatText()
                 end
             end
 
-            NS:SpawnCombatNumber(cx, cy, amount, isCrit, false, schoolMask, nil, hitKind)
+            if NS.RecordCombatOutcome then
+                NS:RecordCombatOutcome("WOUND", amount, isCrit, hitKind, schoolMask)
+            end
+            if NS.db.fctEnabled then
+                NS:SpawnCombatNumber(cx, cy, amount, isCrit, false, schoolMask, nil, hitKind, anchorFrame)
+            end
         elseif MISS_LABELS[act] then
-            NS:SpawnCombatNumber(cx, cy, nil, false, false, 1, MISS_LABELS[act], "AUTO")
+            if NS.RecordCombatOutcome then
+                NS:RecordCombatOutcome(act, nil, false, "AUTO", 1)
+            end
+            if NS.db.fctEnabled then
+                NS:SpawnCombatNumber(cx, cy, nil, false, false, 1, MISS_LABELS[act], "AUTO", anchorFrame)
+            end
         end
     end)
 
@@ -649,6 +712,8 @@ function NS:InitCombatText()
                 p:Hide()
                 p.burst:Hide()
                 p.critTag:Hide()
+                p.anchorFrame = nil
+                p.anchorSeq = nil
                 table.remove(activePopups, i)
                 table.insert(freePopups, p)
             else
@@ -723,12 +788,337 @@ function NS:InitCombatText()
                     p:SetAlpha(1.0)
                 end
 
-                p:ClearAllPoints()
-                p:SetPoint("CENTER", UIParent, "BOTTOMLEFT", (p.baseX + p.x + jx) / s, (p.baseY + p.y + jy) / s)
+                -- 4. Position glued directly onto the mob's Nameplate in 3D space (with safe recycle/death handoff!)
+                local positioned = false
+                if p.anchorFrame then
+                    local recycled = (p.anchorSeq ~= nil and p.anchorFrame.attachSeq ~= p.anchorSeq)
+                    local okVis, vis = pcall(p.anchorFrame.IsVisible, p.anchorFrame)
+                    local isVis = okVis and SafeBool(vis)
+
+                    if not recycled and isVis then
+                        -- Opportunistically cache live screen coords if non-secret for smooth death handoff
+                        local okC, ax, ay = pcall(p.anchorFrame.GetCenter, p.anchorFrame)
+                        local okS, aScale = pcall(p.anchorFrame.GetEffectiveScale, p.anchorFrame)
+                        local uiScale = (UIParent and UIParent:GetEffectiveScale()) or 1
+                        ax = okC and SafeNumber(ax) or nil
+                        ay = okC and SafeNumber(ay) or nil
+                        aScale = okS and SafeNumber(aScale) or uiScale
+                        if ax and ay and uiScale > 0 then
+                            local r = aScale / uiScale
+                            p.baseX = (ax * r) + p.offX
+                            p.baseY = (ay * r) + p.offY
+                            p.hasCachedPos = true
+                        end
+                    end
+
+                    if recycled then
+                        p.anchorFrame = nil
+                        p.anchorSeq = nil
+                        if not p.hasCachedPos then
+                            p:Hide()
+                            p.burst:Hide()
+                            p.critTag:Hide()
+                            table.remove(activePopups, i)
+                            table.insert(freePopups, p)
+                            positioned = true
+                        end
+                    elseif not isVis and p.hasCachedPos then
+                        -- Mob died or nameplate hid: seamlessly detach to frozen last screen position!
+                        p.anchorFrame = nil
+                        p.anchorSeq = nil
+                    else
+                        p:ClearAllPoints()
+                        local okSet = pcall(p.SetPoint, p, "CENTER", p.anchorFrame, "CENTER", (p.offX + p.x + jx) / s, (p.offY + p.y + jy) / s)
+                        if okSet then
+                            positioned = true
+                        else
+                            p.anchorFrame = nil
+                            p.anchorSeq = nil
+                        end
+                    end
+                end
+
+                if not positioned then
+                    p:ClearAllPoints()
+                    p:SetPoint("CENTER", UIParent, "BOTTOMLEFT", (p.baseX + p.x + jx) / s, (p.baseY + p.y + jy) / s)
+                end
             end
         end
     end)
 
     self.fctFrame = f
     self:ApplyBlizzardFCTCVar()
+end
+
+-- =========================================================
+-- Dedicated Hit / Miss / Parry Percentage Chat Window
+-- Creates a clean native WoW Chat Tab ("Treffer %")!
+-- =========================================================
+
+local function NewStatBucket()
+    return {
+        total = 0,
+        hits = 0,
+        crits = 0,
+        misses = 0,
+        parries = 0,
+        dodges = 0,
+        blocks = 0,
+        other = 0,
+    }
+end
+
+local hitStats = {
+    session = NewStatBucket(),
+    fight = NewStatBucket(),
+    recent = {},
+    dirty = false,
+    renderScheduled = false,
+    notifiedCreated = false,
+}
+
+local function Pct(part, total)
+    if not total or total <= 0 then
+        return 0
+    end
+    return (part / total) * 100.0
+end
+
+local function FindStatsChatFrame(tabName)
+    local maxWin = NUM_CHAT_WINDOWS or 10
+    for i = 1, maxWin do
+        local ok, name, _, _, _, _, _, shown, _, docked = pcall(GetChatWindowInfo, i)
+        if ok and name == tabName then
+            local cf = _G["ChatFrame" .. i]
+            if cf and (shown or docked) then
+                return cf, i
+            end
+        end
+    end
+    return nil, nil
+end
+
+function NS:EnsureHitStatsChatWindow(focusTab)
+    local tabName = (self.db and self.db.hitStatsTabName) or "Treffer %"
+    local cf = FindStatsChatFrame(tabName)
+
+    if not cf then
+        if InCombatLockdown and InCombatLockdown() then
+            return nil
+        end
+        if not FCF_OpenNewWindow then
+            return nil
+        end
+        local ok, created = pcall(FCF_OpenNewWindow, tabName, true)
+        if ok and created then
+            cf = created
+        else
+            cf = FindStatsChatFrame(tabName)
+        end
+        if not cf then
+            return nil
+        end
+        if ChatFrame_RemoveAllMessageGroups then
+            pcall(ChatFrame_RemoveAllMessageGroups, cf)
+        end
+        if ChatFrame_RemoveAllChannels then
+            pcall(ChatFrame_RemoveAllChannels, cf)
+        end
+        if not focusTab and FCF_SelectDockFrame and ChatFrame1 then
+            pcall(FCF_SelectDockFrame, ChatFrame1)
+        end
+        if not hitStats.notifiedCreated then
+            hitStats.notifiedCreated = true
+            self:Print("Neuer Chat-Tab |cff44ccff[" .. tabName .. "]|r erstellt! Tipp: Du kannst den Tab auch aus dem Chat herausziehen.")
+        end
+    elseif focusTab and FCF_SelectDockFrame and not (InCombatLockdown and InCombatLockdown()) then
+        pcall(FCF_SelectDockFrame, cf)
+    end
+
+    if cf.SetFading then
+        pcall(cf.SetFading, cf, false)
+    end
+    if cf.SetMaxLines then
+        pcall(cf.SetMaxLines, cf, 60)
+    end
+    return cf
+end
+
+function NS:GetHitStatsSummary()
+    return hitStats.session, hitStats.fight
+end
+
+function NS:BeginHitStatsFight()
+    hitStats.fight = NewStatBucket()
+end
+
+function NS:ResetHitStats()
+    hitStats.session = NewStatBucket()
+    hitStats.fight = NewStatBucket()
+    hitStats.recent = {}
+    self:RenderHitStatsChat(true)
+    if self.SyncAllOptionControls then
+        self:SyncAllOptionControls()
+    end
+end
+
+function NS:RenderHitStatsChat(force)
+    if not self.db or self.db.hitStatsEnabled == false then
+        return
+    end
+    local tabName = self.db.hitStatsTabName or "Treffer %"
+    local cf = FindStatsChatFrame(tabName)
+    if not cf then
+        if force then
+            cf = self:EnsureHitStatsChatWindow(false)
+        end
+        if not cf then
+            return
+        end
+    end
+
+    local s = hitStats.session
+    local fg = hitStats.fight
+
+    pcall(cf.Clear, cf)
+
+    -- Top lines: last 4 live combat outcomes (scrolls off gracefully if chat box is short)
+    if #hitStats.recent > 0 then
+        pcall(cf.AddMessage, cf, "|cff778899Letzte Ereignisse:|r")
+        for _, line in ipairs(hitStats.recent) do
+            pcall(cf.AddMessage, cf, line)
+        end
+    end
+
+    -- Bottom lines: ALWAYS visible in a WoW ChatFrame (bottom-aligned)!
+    pcall(cf.AddMessage, cf, "|cff44ccff════════ ForeverBars Treffer-Statistik ════════|r")
+    if s.total == 0 then
+        pcall(cf.AddMessage, cf, "|cffccccccNoch keine Angriffe in dieser Session aufgezeichnet.|r")
+        pcall(cf.AddMessage, cf, "|cff8899aaGreife einen Gegner an — Treffer, Verfehlt & Pariert werden live berechnet!|r")
+        pcall(cf.AddMessage, cf, "|cff778899Befehle: /fb stats reset  •  Tab herausziehbar als 2. Fenster|r")
+    else
+        local otherTotal = s.blocks + s.other
+        pcall(cf.AddMessage, cf, string.format(
+            "|cffffffffSession gesamt: |cff44ccff%d|r Angriffe",
+            s.total
+        ))
+        pcall(cf.AddMessage, cf, string.format(
+            "  |cff55ff55• Treffer (Hit):|r     %d  (|cff55ff55%.1f%%|r)   |cffffd100[Crit: %d • %.1f%%]|r",
+            s.hits, Pct(s.hits, s.total), s.crits, Pct(s.crits, s.total)
+        ))
+        pcall(cf.AddMessage, cf, string.format(
+            "  |cffff5555• Verfehlt (Miss):|r   %d  (|cffff5555%.1f%%|r)",
+            s.misses, Pct(s.misses, s.total)
+        ))
+        pcall(cf.AddMessage, cf, string.format(
+            "  |cffffaa33• Pariert (Parry):|r   %d  (|cffffaa33%.1f%%|r)",
+            s.parries, Pct(s.parries, s.total)
+        ))
+        pcall(cf.AddMessage, cf, string.format(
+            "  |cff66ccff• Ausgewichen:|r       %d  (|cff66ccff%.1f%%|r)",
+            s.dodges, Pct(s.dodges, s.total)
+        ))
+        if otherTotal > 0 then
+            pcall(cf.AddMessage, cf, string.format(
+                "  |cffbbbbbb• Geblockt / Sonst.:|r %d  (|cffbbbbbb%.1f%%|r)",
+                otherTotal, Pct(otherTotal, s.total)
+            ))
+        end
+        if fg.total > 0 then
+            pcall(cf.AddMessage, cf, string.format(
+                "|cff99aabbLetzter Kampf (%d):|r |cff55ff55Hit %.1f%%|r | |cffff5555Miss %.1f%%|r | |cffffaa33Parry %.1f%%|r | |cff66ccffDodge %.1f%%|r",
+                fg.total, Pct(fg.hits, fg.total), Pct(fg.misses, fg.total), Pct(fg.parries, fg.total), Pct(fg.dodges, fg.total)
+            ))
+        end
+        pcall(cf.AddMessage, cf, "|cff667788Reset: /fb stats reset  •  Optionen: /fb -> Treffer-Chat|r")
+    end
+
+    if cf.ScrollToBottom then
+        pcall(cf.ScrollToBottom, cf)
+    end
+end
+
+local function AddBucketOutcome(bucket, act, isCrit)
+    bucket.total = bucket.total + 1
+    if act == "WOUND" then
+        bucket.hits = bucket.hits + 1
+        if isCrit then
+            bucket.crits = bucket.crits + 1
+        end
+    elseif act == "MISS" then
+        bucket.misses = bucket.misses + 1
+    elseif act == "PARRY" then
+        bucket.parries = bucket.parries + 1
+    elseif act == "DODGE" then
+        bucket.dodges = bucket.dodges + 1
+    elseif act == "BLOCK" then
+        bucket.blocks = bucket.blocks + 1
+    else
+        bucket.other = bucket.other + 1
+    end
+end
+
+function NS:RecordCombatOutcome(act, rawAmount, isCrit, hitKind)
+    if not self.db or self.db.hitStatsEnabled == false then
+        return
+    end
+    if not act then
+        return
+    end
+
+    AddBucketOutcome(hitStats.session, act, isCrit)
+    AddBucketOutcome(hitStats.fight, act, isCrit)
+
+    local ts = date and date("%H:%M:%S") or ""
+    local num = SafeNumber(rawAmount)
+    local line
+    if act == "WOUND" then
+        local kindLbl = (hitKind == "AUTO") and "Auto" or ((hitKind == "BLEED") and "Blutung" or "Skill")
+        local dmgStr = num and (" — " .. self:FormatNumber(num)) or ""
+        if isCrit then
+            line = string.format("|cff667788[%s]|r |cffffd100CRIT!|r (%s)%s!", ts, kindLbl, dmgStr)
+        else
+            line = string.format("|cff667788[%s]|r |cff55ff55Treffer|r (%s)%s", ts, kindLbl, dmgStr)
+        end
+    elseif act == "MISS" then
+        line = string.format("|cff667788[%s]|r |cffff5555VERFEHLT|r (Miss)", ts)
+    elseif act == "PARRY" then
+        line = string.format("|cff667788[%s]|r |cffffaa33PARIERT|r (Parry)", ts)
+    elseif act == "DODGE" then
+        line = string.format("|cff667788[%s]|r |cff66ccffAUSGEWICHEN|r (Dodge)", ts)
+    elseif act == "BLOCK" then
+        line = string.format("|cff667788[%s]|r |cffbbbbbbGEBLOCKT|r (Block)", ts)
+    else
+        line = string.format("|cff667788[%s]|r |cffbbbbbb%s|r", ts, MISS_LABELS[act] or act)
+    end
+
+    table.insert(hitStats.recent, line)
+    while #hitStats.recent > 4 do
+        table.remove(hitStats.recent, 1)
+    end
+
+    hitStats.dirty = true
+    if not hitStats.renderScheduled then
+        hitStats.renderScheduled = true
+        if C_Timer and C_Timer.After then
+            C_Timer.After(0.25, function()
+                hitStats.renderScheduled = false
+                if hitStats.dirty then
+                    hitStats.dirty = false
+                    NS:RenderHitStatsChat(false)
+                    if NS.SyncAllOptionControls and NS.configFrame and NS.configFrame:IsShown() then
+                        NS:SyncAllOptionControls()
+                    end
+                end
+            end)
+        else
+            hitStats.renderScheduled = false
+            hitStats.dirty = false
+            self:RenderHitStatsChat(false)
+        end
+    end
+end
+
+function NS:InitHitStatsChat()
+    -- Actual ChatFrame creation runs 1.2s after PLAYER_ENTERING_WORLD when Blizzard's Chat Dock is ready
 end

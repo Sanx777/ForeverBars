@@ -615,6 +615,7 @@ function NS:AttachToNameplate(unit)
     end
 
     local ov = GetOrCreateOverlay(healthBar)
+    ov.attachSeq = (ov.attachSeq or 0) + 1
     ov.unit = unit
     ov.curRatio = nil
     ov.lastVisualRatio = nil
@@ -665,6 +666,50 @@ function NS:RefreshAllNameplates()
     if self.RefreshPreviewBar then
         self:RefreshPreviewBar()
     end
+end
+
+function NS:GetAnchorForUnit(unit)
+    if not unit or IsSecret(unit) then
+        return nil
+    end
+
+    -- 1. Direct active overlay match (e.g. "nameplate1", "nameplate2")
+    local ov = activeOverlays[unit]
+    if ov and ov:IsShown() and not IsObjForbidden(ov) then
+        return ov
+    end
+
+    -- 2. For "target", match against our active nameplate overlays first (works reliably in WoW 12.0+/Forever!)
+    if unit == "target" then
+        for npUnit, npOv in pairs(activeOverlays) do
+            if npOv and npOv:IsShown() and not IsObjForbidden(npOv) then
+                local okSame, same = pcall(UnitIsUnit, npUnit, "target")
+                if okSame and SafeBool(same) then
+                    return npOv
+                end
+            end
+        end
+    end
+
+    -- 3. Fallback via Blizzard's C_NamePlate API (non-forbidden only)
+    if C_NamePlate and C_NamePlate.GetNamePlateForUnit then
+        local okP, np = pcall(C_NamePlate.GetNamePlateForUnit, unit, false)
+        if okP and not IsObjForbidden(np) then
+            local hb = FindBlizzardHealthBar(np)
+            if hb and plateOverlays[hb] and not IsObjForbidden(plateOverlays[hb]) then
+                return plateOverlays[hb]
+            end
+            if hb then
+                return hb
+            end
+            if np.UnitFrame and not IsObjForbidden(np.UnitFrame) then
+                return np.UnitFrame
+            end
+            return np
+        end
+    end
+
+    return nil
 end
 
 -- =========================================================

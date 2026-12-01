@@ -220,8 +220,21 @@ local function BuildCombatTextControls(container, startY)
         end
     )
 
+    local anchorLabel = container:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    anchorLabel:SetPoint("TOPLEFT", 18, startY - 30)
+    anchorLabel:SetText("Anker-Position:")
+
+    local anchorBtn = CreateBtn(container, "", 265, 22, function()
+        NS.db.fctAnchorMode = CycleKey(NS.FCT_ANCHOR_MODES, NS.db.fctAnchorMode or "MOB")
+        NS:SyncAllOptionControls()
+    end)
+    anchorBtn:SetPoint("LEFT", anchorLabel, "RIGHT", 10, 0)
+    table.insert(syncedControls, function()
+        anchorBtn:SetText(FindLabel(NS.FCT_ANCHOR_MODES, NS.db.fctAnchorMode or "MOB"))
+    end)
+
     local styleLabel = container:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    styleLabel:SetPoint("TOPLEFT", 18, startY - 34)
+    styleLabel:SetPoint("TOPLEFT", 18, startY - 56)
     styleLabel:SetText("Flug-Animation:")
 
     local styleBtn = CreateBtn(container, "", 265, 22, function()
@@ -235,7 +248,7 @@ local function BuildCombatTextControls(container, startY)
     end)
 
     local fontLabel = container:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    fontLabel:SetPoint("TOPLEFT", 18, startY - 64)
+    fontLabel:SetPoint("TOPLEFT", 18, startY - 82)
     fontLabel:SetText("Schriftart:")
 
     local fontBtn = CreateBtn(container, "", 265, 22, function()
@@ -249,7 +262,7 @@ local function BuildCombatTextControls(container, startY)
     end)
 
     local scaleLabel = container:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    scaleLabel:SetPoint("TOPLEFT", 18, startY - 94)
+    scaleLabel:SetPoint("TOPLEFT", 18, startY - 108)
     scaleLabel:SetText("Zahlen-Größe:")
 
     local sMinus = CreateBtn(container, "-", 28, 22, function()
@@ -276,55 +289,62 @@ local function BuildCombatTextControls(container, startY)
 
     -- Manual Combat-Text X & Y Position Controls
     local posXLabel = container:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    posXLabel:SetPoint("TOPLEFT", 18, startY - 124)
+    posXLabel:SetPoint("TOPLEFT", 18, startY - 134)
     posXLabel:SetText("Position X:")
 
-    local xLeft = CreateBtn(container, "<-", 30, 22, function()
-        NS.db.fctOffsetX = math.max(-200, (NS.db.fctOffsetX or 60) - 10)
+    local xLeft = CreateBtn(container, "<-", 26, 22, function()
+        NS.db.fctOffsetX = math.max(-200, (NS.db.fctOffsetX or 0) - 10)
         NS:SyncAllOptionControls()
     end)
-    xLeft:SetPoint("LEFT", posXLabel, "RIGHT", 14, 0)
+    xLeft:SetPoint("LEFT", posXLabel, "RIGHT", 10, 0)
 
     local xVal = container:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    xVal:SetSize(52, 20)
+    xVal:SetSize(48, 20)
     xVal:SetPoint("LEFT", xLeft, "RIGHT", 2, 0)
     xVal:SetJustifyH("CENTER")
     table.insert(syncedControls, function()
-        xVal:SetText(string.format("%+d px", NS.db.fctOffsetX or 60))
+        xVal:SetText(string.format("%+d px", NS.db.fctOffsetX or 0))
     end)
 
-    local xRight = CreateBtn(container, "->", 30, 22, function()
-        NS.db.fctOffsetX = math.min(250, (NS.db.fctOffsetX or 60) + 10)
+    local xRight = CreateBtn(container, "->", 26, 22, function()
+        NS.db.fctOffsetX = math.min(250, (NS.db.fctOffsetX or 0) + 10)
         NS:SyncAllOptionControls()
     end)
     xRight:SetPoint("LEFT", xVal, "RIGHT", 2, 0)
 
     local posYLabel = container:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    posYLabel:SetPoint("LEFT", xRight, "RIGHT", 14, 0)
+    posYLabel:SetPoint("LEFT", xRight, "RIGHT", 10, 0)
     posYLabel:SetText("Y:")
 
-    local yDown = CreateBtn(container, "-", 24, 22, function()
-        NS.db.fctOffsetY = math.max(-100, (NS.db.fctOffsetY or 18) - 10)
+    local yDown = CreateBtn(container, "-", 22, 22, function()
+        NS.db.fctOffsetY = math.max(-100, (NS.db.fctOffsetY or 22) - 10)
         NS:SyncAllOptionControls()
     end)
-    yDown:SetPoint("LEFT", posYLabel, "RIGHT", 6, 0)
+    yDown:SetPoint("LEFT", posYLabel, "RIGHT", 4, 0)
 
     local yVal = container:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    yVal:SetSize(46, 20)
+    yVal:SetSize(40, 20)
     yVal:SetPoint("LEFT", yDown, "RIGHT", 2, 0)
     yVal:SetJustifyH("CENTER")
     table.insert(syncedControls, function()
-        yVal:SetText(string.format("%+d", NS.db.fctOffsetY or 18))
+        yVal:SetText(string.format("%+d", NS.db.fctOffsetY or 22))
     end)
 
-    local yUp = CreateBtn(container, "+", 24, 22, function()
-        NS.db.fctOffsetY = math.min(180, (NS.db.fctOffsetY or 18) + 10)
+    local yUp = CreateBtn(container, "+", 22, 22, function()
+        NS.db.fctOffsetY = math.min(180, (NS.db.fctOffsetY or 22) + 10)
         NS:SyncAllOptionControls()
     end)
     yUp:SetPoint("LEFT", yVal, "RIGHT", 2, 0)
 
+    local posReset = CreateBtn(container, "Mitte", 46, 22, function()
+        NS.db.fctOffsetX = 0
+        NS.db.fctOffsetY = 22
+        NS:SyncAllOptionControls()
+    end)
+    posReset:SetPoint("LEFT", yUp, "RIGHT", 6, 0)
+
     local skillColLabel = container:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    skillColLabel:SetPoint("TOPLEFT", 18, startY - 154)
+    skillColLabel:SetPoint("TOPLEFT", 18, startY - 160)
     skillColLabel:SetText("Skill-Farbe:")
 
     local skillColBtn = CreateBtn(container, "", 265, 22, function()
@@ -337,11 +357,11 @@ local function BuildCombatTextControls(container, startY)
         skillColBtn:SetText(FindLabel(NS.FCT_SKILL_COLORS, NS.db.fctSkillColor or "GOLD"))
     end)
 
-    CreateCheckbox(container, "Auto-Attacks dezent weiß & kleiner als Skills anzeigen", 14, startY - 184,
+    CreateCheckbox(container, "Auto-Attacks dezent weiß & kleiner als Skills anzeigen", 14, startY - 188,
         function() return NS.db.fctDimAutoAttacks ~= false end,
         function(v) NS.db.fctDimAutoAttacks = v end
     )
-    CreateCheckbox(container, "Goldener Starburst-Lichtblitz hinter kritischen Treffern", 14, startY - 210,
+    CreateCheckbox(container, "Goldener Starburst-Lichtblitz hinter kritischen Treffern", 14, startY - 212,
         function() return NS.db.fctCritGlow ~= false end,
         function(v) NS.db.fctCritGlow = v end
     )
@@ -349,7 +369,7 @@ local function BuildCombatTextControls(container, startY)
         function() return NS.db.fctCritSound == true end,
         function(v) NS.db.fctCritSound = v end
     )
-    CreateCheckbox(container, "Standard-WoW-Schadenszahlen ausblenden (keine Doppel-Zahlen)", 14, startY - 262,
+    CreateCheckbox(container, "Standard-WoW-Schadenszahlen ausblenden (keine Doppel-Zahlen)", 14, startY - 260,
         function() return NS.db.fctHideBlizzard ~= false end,
         function(v)
             NS.db.fctHideBlizzard = v
@@ -358,10 +378,111 @@ local function BuildCombatTextControls(container, startY)
     )
 
     local note = container:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    note:SetPoint("TOPLEFT", 18, startY - 294)
+    note:SetPoint("TOPLEFT", 18, startY - 290)
     note:SetPoint("RIGHT", -16, 0)
     note:SetJustifyH("LEFT")
-    note:SetText("Farben: Auto = Weiß | Skill = Gold | Blutung = Rötlich-Weiß | Gift/Natur = Grün | Magie = Blau | Schatten = Lila | Feuer = Orange | Heilig = Hellgold.")
+    note:SetText("Hinweis: Für 3D-Zahlen direkt am Gegner bitte gegnerische Namensplaketten [V] aktivieren. Farben: Auto = Weiß | Skill = Gold | Blutung = Rötlich-Weiß | Gift = Grün | Magie = Blau | Schatten = Lila.")
+end
+
+local function BuildHitStatsControls(container, startY)
+    CreateCheckbox(container, "Treffer-Statistik Chat-Tab (\"Treffer %\") automatisch pflegen", 14, startY,
+        function() return NS.db.hitStatsEnabled ~= false end,
+        function(v)
+            NS.db.hitStatsEnabled = v
+            if v and NS.EnsureHitStatsChatWindow then
+                NS:EnsureHitStatsChatWindow(false)
+                NS:RenderHitStatsChat(true)
+            end
+        end
+    )
+
+    local openBtn = CreateBtn(container, "Chat-Tab öffnen / neu erstellen", 205, 24, function()
+        NS.db.hitStatsEnabled = true
+        if NS.EnsureHitStatsChatWindow then
+            local cf = NS:EnsureHitStatsChatWindow(true)
+            if cf then
+                NS:RenderHitStatsChat(true)
+            else
+                NS:Print("Im Kampf kann kein neues Chat-Fenster erstellt werden — bitte kurz außer Kampf klicken.")
+            end
+        end
+        NS:SyncAllOptionControls()
+    end)
+    openBtn:SetPoint("TOPLEFT", 18, startY - 36)
+
+    local resetBtn = CreateBtn(container, "Statistik zurücksetzen", 175, 24, function()
+        if NS.ResetHitStats then
+            NS:ResetHitStats()
+        end
+        NS:Print("Treffer-Statistik wurde zurückgesetzt.")
+    end)
+    resetBtn:SetPoint("LEFT", openBtn, "RIGHT", 10, 0)
+
+    local box = CreateFrame("Frame", nil, container, BackdropTemplateMixin and "BackdropTemplate" or nil)
+    box:SetSize(410, 152)
+    box:SetPoint("TOPLEFT", 18, startY - 72)
+    if box.SetBackdrop then
+        box:SetBackdrop({
+            bgFile = "Interface\\Buttons\\WHITE8X8",
+            edgeFile = "Interface\\Buttons\\WHITE8X8",
+            edgeSize = 1,
+        })
+        box:SetBackdropColor(0.05, 0.06, 0.09, 0.94)
+        box:SetBackdropBorderColor(0.24, 0.34, 0.46, 1.0)
+    end
+
+    local summaryText = box:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    summaryText:SetPoint("TOPLEFT", 12, -10)
+    summaryText:SetPoint("BOTTOMRIGHT", -12, 10)
+    summaryText:SetJustifyH("LEFT")
+    summaryText:SetJustifyV("TOP")
+
+    table.insert(syncedControls, function()
+        if not NS.GetHitStatsSummary then
+            return
+        end
+        local s, fg = NS:GetHitStatsSummary()
+        local function p(part, tot)
+            return (tot and tot > 0) and ((part / tot) * 100.0) or 0
+        end
+        if not s or s.total == 0 then
+            summaryText:SetText(
+                "|cff44ccffLive-Übersicht (Session):|r\n\n" ..
+                "Noch keine Angriffe aufgezeichnet.\n" ..
+                "Sobald du Gegner angreifst, werden hier und im Chat-Tab\n" ..
+                "|cff44ccff[Treffer %]|r alle Prozente live aktualisiert."
+            )
+        else
+            local otherTotal = (s.blocks or 0) + (s.other or 0)
+            local txt = string.format(
+                "|cff44ccffSession gesamt (%d Angriffe):|r\n" ..
+                "  |cff55ff55• Treffer (Hit):|r     %d  (%.1f%%)   |cffffd100[Crit: %d • %.1f%%]|r\n" ..
+                "  |cffff5555• Verfehlt (Miss):|r   %d  (%.1f%%)\n" ..
+                "  |cffffaa33• Pariert (Parry):|r   %d  (%.1f%%)\n" ..
+                "  |cff66ccff• Ausgewichen:|r       %d  (%.1f%%)\n" ..
+                "  |cffbbbbbb• Geblockt/Sonst.:|r   %d  (%.1f%%)",
+                s.total,
+                s.hits, p(s.hits, s.total), s.crits, p(s.crits, s.total),
+                s.misses, p(s.misses, s.total),
+                s.parries, p(s.parries, s.total),
+                s.dodges, p(s.dodges, s.total),
+                otherTotal, p(otherTotal, s.total)
+            )
+            if fg and fg.total > 0 then
+                txt = txt .. string.format(
+                    "\n\n|cff99aabbLetzter Kampf (%d):|r Hit %.1f%% | Miss %.1f%% | Parry %.1f%%",
+                    fg.total, p(fg.hits, fg.total), p(fg.misses, fg.total), p(fg.parries, fg.total)
+                )
+            end
+            summaryText:SetText(txt)
+        end
+    end)
+
+    local tip = container:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    tip:SetPoint("TOPLEFT", 18, startY - 236)
+    tip:SetPoint("RIGHT", -16, 0)
+    tip:SetJustifyH("LEFT")
+    tip:SetText("Tipp: Der Chat-Tab \"Treffer %\" erscheint direkt neben Allgemein & Kampflog. Ziehe den Tab einfach mit der Maus heraus, wenn du ihn dauerhaft als zweites Chat-Fenster daneben stehen haben möchtest! Reset per /fb stats reset.")
 end
 
 local function BuildPortraitControls(container, startY)
@@ -859,7 +980,7 @@ function NS:InitConfigUI()
     partyBtn:SetPoint("BOTTOMLEFT", 8, 8)
 
     -- =========================================================
-    -- 3 Clean Tabs: [HP-Balken] | [Combat-Text] | [Portrait]
+    -- 4 Clean Tabs: [HP-Balken] | [Combat-Text] | [Portrait] | [Treffer-Chat]
     -- =========================================================
     local tabBars = CreateFrame("Frame", nil, panel)
     tabBars:SetPoint("TOPLEFT", 0, -210)
@@ -878,30 +999,44 @@ function NS:InitConfigUI()
     BuildPortraitControls(tabPortrait, -4)
     tabPortrait:Hide()
 
-    local tabBtnBars, tabBtnFCT, tabBtnPortrait
+    local tabStats = CreateFrame("Frame", nil, panel)
+    tabStats:SetPoint("TOPLEFT", 0, -210)
+    tabStats:SetPoint("BOTTOMRIGHT", 0, 26)
+    BuildHitStatsControls(tabStats, -4)
+    tabStats:Hide()
+
+    local tabBtnBars, tabBtnFCT, tabBtnPortrait, tabBtnStats
     local function SelectTab(which)
         tabBars:SetShown(which == "BARS")
         tabFCT:SetShown(which == "FCT")
         tabPortrait:SetShown(which == "PORTRAIT")
+        tabStats:SetShown(which == "STATS")
         if which == "BARS" then tabBtnBars:Disable() else tabBtnBars:Enable() end
         if which == "FCT" then tabBtnFCT:Disable() else tabBtnFCT:Enable() end
         if which == "PORTRAIT" then tabBtnPortrait:Disable() else tabBtnPortrait:Enable() end
+        if which == "STATS" then tabBtnStats:Disable() else tabBtnStats:Enable() end
     end
 
-    tabBtnBars = CreateBtn(panel, "HP-Balken", 136, 24, function()
+    tabBtnBars = CreateBtn(panel, "HP-Balken", 101, 24, function()
         SelectTab("BARS")
     end)
     tabBtnBars:SetPoint("TOPLEFT", 16, -180)
 
-    tabBtnFCT = CreateBtn(panel, "Combat-Text", 136, 24, function()
+    tabBtnFCT = CreateBtn(panel, "Combat-Text", 101, 24, function()
         SelectTab("FCT")
     end)
-    tabBtnFCT:SetPoint("LEFT", tabBtnBars, "RIGHT", 7, 0)
+    tabBtnFCT:SetPoint("LEFT", tabBtnBars, "RIGHT", 6, 0)
 
-    tabBtnPortrait = CreateBtn(panel, "Portrait (Alpha)", 136, 24, function()
+    tabBtnPortrait = CreateBtn(panel, "Portrait", 101, 24, function()
         SelectTab("PORTRAIT")
     end)
-    tabBtnPortrait:SetPoint("LEFT", tabBtnFCT, "RIGHT", 7, 0)
+    tabBtnPortrait:SetPoint("LEFT", tabBtnFCT, "RIGHT", 6, 0)
+
+    tabBtnStats = CreateBtn(panel, "Treffer-Chat", 101, 24, function()
+        SelectTab("STATS")
+        NS:SyncAllOptionControls()
+    end)
+    tabBtnStats:SetPoint("LEFT", tabBtnPortrait, "RIGHT", 6, 0)
     SelectTab("BARS")
 
     local hint = panel:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
@@ -968,29 +1103,43 @@ function NS:InitBlizzardOptions()
     BuildPortraitControls(optPortrait, -4)
     optPortrait:Hide()
 
-    local obBars, obFCT, obPortrait
+    local optStats = CreateFrame("Frame", nil, opt)
+    optStats:SetPoint("TOPLEFT", 0, -86)
+    optStats:SetPoint("BOTTOMRIGHT", 0, 0)
+    BuildHitStatsControls(optStats, -4)
+    optStats:Hide()
+
+    local obBars, obFCT, obPortrait, obStats
     local function SwitchOptTab(which)
         optBars:SetShown(which == "BARS")
         optFCT:SetShown(which == "FCT")
         optPortrait:SetShown(which == "PORTRAIT")
+        optStats:SetShown(which == "STATS")
         if which == "BARS" then obBars:Disable() else obBars:Enable() end
         if which == "FCT" then obFCT:Disable() else obFCT:Enable() end
         if which == "PORTRAIT" then obPortrait:Disable() else obPortrait:Enable() end
+        if which == "STATS" then obStats:Disable() else obStats:Enable() end
     end
 
-    obBars = CreateBtn(opt, "HP-Balken", 110, 24, function() SwitchOptTab("BARS") end)
+    obBars = CreateBtn(opt, "HP-Balken", 96, 24, function() SwitchOptTab("BARS") end)
     obBars:SetPoint("TOPLEFT", 16, -54)
 
-    obFCT = CreateBtn(opt, "Combat-Text", 110, 24, function() SwitchOptTab("FCT") end)
-    obFCT:SetPoint("LEFT", obBars, "RIGHT", 6, 0)
+    obFCT = CreateBtn(opt, "Combat-Text", 96, 24, function() SwitchOptTab("FCT") end)
+    obFCT:SetPoint("LEFT", obBars, "RIGHT", 5, 0)
 
-    obPortrait = CreateBtn(opt, "Portrait", 110, 24, function() SwitchOptTab("PORTRAIT") end)
-    obPortrait:SetPoint("LEFT", obFCT, "RIGHT", 6, 0)
+    obPortrait = CreateBtn(opt, "Portrait", 82, 24, function() SwitchOptTab("PORTRAIT") end)
+    obPortrait:SetPoint("LEFT", obFCT, "RIGHT", 5, 0)
 
-    local openDemoBtn = CreateBtn(opt, "Live-Vorschau (/fb)", 155, 24, function()
+    obStats = CreateBtn(opt, "Treffer-Chat", 96, 24, function()
+        SwitchOptTab("STATS")
+        NS:SyncAllOptionControls()
+    end)
+    obStats:SetPoint("LEFT", obPortrait, "RIGHT", 5, 0)
+
+    local openDemoBtn = CreateBtn(opt, "Live-Vorschau (/fb)", 135, 24, function()
         NS:ToggleConfigUI()
     end)
-    openDemoBtn:SetPoint("LEFT", obPortrait, "RIGHT", 12, 0)
+    openDemoBtn:SetPoint("LEFT", obStats, "RIGHT", 10, 0)
     SwitchOptTab("BARS")
 
     opt:SetScript("OnShow", function()
