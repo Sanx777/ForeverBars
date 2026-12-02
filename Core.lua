@@ -1,7 +1,7 @@
 local ADDON_NAME, NS = ...
 _G.ForeverBars = NS
 
-NS.VERSION = "1.7.0"
+NS.VERSION = "1.7.1"
 NS.MEDIA_PATH = "Interface\\AddOns\\" .. ADDON_NAME .. "\\Media\\"
 
 -- =========================================================
@@ -77,6 +77,7 @@ local DEFAULTS = {
     pieShowChatButton = true,
     pieMode = "SESSION", -- "SESSION" | "FIGHT"
     piePos = nil,
+    pieBtnPos = nil,
 
     -- Player Portrait Out-of-Combat Transparency
     oocPortraitFade = true,      -- PlayerFrame außerhalb des Kampfes transparent machen

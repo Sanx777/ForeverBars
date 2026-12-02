@@ -896,7 +896,7 @@ function NS:InitConfigUI()
 
         local cx, cy = GetDemoScreenCenter()
         if cx and cy and NS.SpawnCombatNumber then
-            NS:SpawnCombatNumber(cx, cy + 12, dmg, isCrit, false, school or DEMO_SCHOOLS[math.random(#DEMO_SCHOOLS)], nil, hitKind or "SKILL")
+            NS:SpawnCombatNumber(cx, cy + 12, dmg, isCrit, false, school or DEMO_SCHOOLS[math.random(#DEMO_SCHOOLS)], nil, hitKind or "SKILL", nil, true)
         end
     end
 
@@ -961,7 +961,7 @@ function NS:InitConfigUI()
     local killBtn = CreateBtn(prevBox, "Tod!", 54, 22, function()
         local cx, cy, bw, bh = GetDemoScreenCenter()
         if cx and cy and NS.SpawnBarShatterEffect then
-            NS:SpawnBarShatterEffect(cx, cy, bw, bh, demo.lastColorR, demo.lastColorG, demo.lastColorB)
+            NS:SpawnBarShatterEffect(cx, cy, bw, bh, demo.lastColorR, demo.lastColorG, demo.lastColorB, true)
         end
         demo:Hide()
         C_Timer.After(0.75, function()

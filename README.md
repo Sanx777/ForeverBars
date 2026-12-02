@@ -26,7 +26,7 @@ Erweitert die Namensplaketten (`V` / `Shift+V`) in **World of Warcraft: Forever*
    ```
 
 ### Option B: Manuell per fertiger Release-ZIP (ohne Umbenennen)
-1. Lade unter [**Releases**](https://github.com/Sanx777/ForeverBars/releases/latest) die aktuelle **`ForeverBars-v1.7.0.zip`** herunter.
+1. Lade unter [**Releases**](https://github.com/Sanx777/ForeverBars/releases/latest) die aktuelle **`ForeverBars-v1.7.1.zip`** herunter.
 2. Entpacke den Ordner `ForeverBars` direkt nach:
    ```text
    World of Warcraft\_forever_\Interface\AddOns\

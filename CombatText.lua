@@ -264,7 +264,7 @@ function NS:ApplyBlizzardFCTCVar()
     end
 end
 
-function NS:SpawnCombatNumber(cx, cy, rawAmount, isCrit, isHeal, schoolMask, labelOverride, hitKind, anchorFrame)
+function NS:SpawnCombatNumber(cx, cy, rawAmount, isCrit, isHeal, schoolMask, labelOverride, hitKind, anchorFrame, isPreview)
     if not self.db or not self.db.fctEnabled then
         return
     end
@@ -448,6 +448,7 @@ function NS:SpawnCombatNumber(cx, cy, rawAmount, isCrit, isHeal, schoolMask, lab
     end
 
     local initScale = 0.52 * (p.sizeMult or 1.0)
+    p:SetFrameStrata(isPreview and "TOOLTIP" or "HIGH")
     p:SetFrameLevel(isCrit and 45 or 30)
     p:SetScale(initScale)
     p:SetAlpha(1.0)
@@ -1362,16 +1363,33 @@ function NS:InitHitStatsPieChart()
     f:Hide()
     self.pieFrame = f
 
-    -- Sleek 1-Click Toggle Pill Button right at the top-right corner of the Chat Frame!
+    -- Sleek Draggable 1-Click Toggle Pill Button (default placed cleanly right beside the Chat Header!)
     local toggleBtn = CreateFrame("Button", "ForeverBarsPieToggleBtn", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
     toggleBtn:SetSize(74, 18)
     toggleBtn:SetFrameStrata("MEDIUM")
     toggleBtn:SetFrameLevel(15)
+    toggleBtn:SetClampedToScreen(true)
+    toggleBtn:SetMovable(true)
+    toggleBtn:EnableMouse(true)
     toggleBtn:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-    if ChatFrame1 then
-        toggleBtn:SetPoint("BOTTOMRIGHT", ChatFrame1, "TOPRIGHT", 0, 3)
+    toggleBtn:RegisterForDrag("LeftButton")
+    toggleBtn:SetScript("OnDragStart", function(self)
+        self:StartMoving()
+    end)
+    toggleBtn:SetScript("OnDragStop", function(self)
+        self:StopMovingOrSizing()
+        local point, _, relPoint, x, y = self:GetPoint(1)
+        if NS.db and point and relPoint then
+            NS.db.pieBtnPos = { point = point, relPoint = relPoint, x = x, y = y }
+        end
+    end)
+
+    if self.db and type(self.db.pieBtnPos) == "table" and self.db.pieBtnPos.point then
+        toggleBtn:SetPoint(self.db.pieBtnPos.point, UIParent, self.db.pieBtnPos.relPoint or self.db.pieBtnPos.point, self.db.pieBtnPos.x or 0, self.db.pieBtnPos.y or 0)
+    elseif ChatFrame1 then
+        toggleBtn:SetPoint("BOTTOMLEFT", ChatFrame1, "TOPRIGHT", 6, 3)
     else
-        toggleBtn:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", 360, 180)
+        toggleBtn:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", 440, 180)
     end
     if toggleBtn.SetBackdrop then
         toggleBtn:SetBackdrop({
@@ -1394,17 +1412,18 @@ function NS:InitHitStatsPieChart()
     lbl:SetText("|cffaad8ff% Kuchen|r")
     toggleBtn.label = lbl
 
-    toggleBtn:SetAlpha(0.72)
+    toggleBtn:SetAlpha(0.75)
     toggleBtn:SetScript("OnEnter", function(self)
         self:SetAlpha(1.0)
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
         GameTooltip:AddLine("|cff44ccffForeverBars Kuchendiagramm|r")
         GameTooltip:AddLine("Linksklick: Kuchendiagramm ein-/ausblenden", 0.9, 0.9, 0.9)
         GameTooltip:AddLine("Rechtsklick: Treffer-Statistik zurücksetzen", 0.7, 0.85, 1.0)
+        GameTooltip:AddLine("Ziehen: Button frei verschieben", 0.65, 0.65, 0.65)
         GameTooltip:Show()
     end)
     toggleBtn:SetScript("OnLeave", function(self)
-        self:SetAlpha(0.72)
+        self:SetAlpha(0.75)
         GameTooltip:Hide()
     end)
     toggleBtn:SetScript("OnClick", function(_, mouseBtn)

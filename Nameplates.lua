@@ -350,7 +350,7 @@ local function GetOrCreateShatterBurst()
     return burst
 end
 
-function NS:SpawnBarShatterEffect(cx, cy, barW, barH, r, g, b)
+function NS:SpawnBarShatterEffect(cx, cy, barW, barH, r, g, b, isPreview)
     if not self.db or not self.db.deathShatter then
         return
     end
@@ -359,6 +359,7 @@ function NS:SpawnBarShatterEffect(cx, cy, barW, barH, r, g, b)
     end
 
     local burst = GetOrCreateShatterBurst()
+    burst:SetFrameStrata(isPreview and "TOOLTIP" or "HIGH")
     burst.elapsed = 0
     burst.duration = SHATTER_DURATION
     burst.barW = barW
