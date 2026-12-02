@@ -104,7 +104,7 @@ NS.FCT_FONTS = {
     { key = "ANTON",    label = "Anton (Wuchtig / Lost Ark)", path = NS.MEDIA_PATH .. "Fonts\\Anton.ttf" },
     { key = "BANGERS",  label = "Bangers (Comic / Arcade)",   path = NS.MEDIA_PATH .. "Fonts\\Bangers.ttf" },
     { key = "MORPHEUS", label = "Morpheus (RPG)",             path = "Fonts\\MORPHEUS.TTF" },
-    { key = "FRIZ",     label = "Friz (WoW Klassisch)",       path = "Fonts\\FRIZQT__.TTF" },
+    { key = "FRIZ",     label = "Friz Quadrata (WoW Klassisch)", path = STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF" },
     { key = "ARIAL",    label = "Arial (Modern)",             path = "Fonts\\ARIALN.TTF" },
     { key = "SKURRI",   label = "Skurri (WoW Wuchtig)",       path = "Fonts\\skurri.ttf" },
 }
