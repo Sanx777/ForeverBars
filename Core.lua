@@ -1,7 +1,7 @@
 local ADDON_NAME, NS = ...
 _G.ForeverBars = NS
 
-NS.VERSION = "1.6.0"
+NS.VERSION = "1.7.0"
 NS.MEDIA_PATH = "Interface\\AddOns\\" .. ADDON_NAME .. "\\Media\\"
 
 -- =========================================================
@@ -70,9 +70,13 @@ local DEFAULTS = {
     fctCritSound = false,  -- Optionaler knackiger Crit-Sound
     fctHideBlizzard = true,-- Blendet doppelte Standard-WoW-Schadenszahlen aus
 
-    -- Hit / Miss / Parry Statistics Chat Window
+    -- Hit / Miss / Parry Statistics Chat Window & Pie Chart
     hitStatsEnabled = true,
     hitStatsTabName = "Treffer %",
+    pieShown = false,
+    pieShowChatButton = true,
+    pieMode = "SESSION", -- "SESSION" | "FIGHT"
+    piePos = nil,
 
     -- Player Portrait Out-of-Combat Transparency
     oocPortraitFade = true,      -- PlayerFrame außerhalb des Kampfes transparent machen
@@ -473,6 +477,9 @@ initFrame:SetScript("OnEvent", function(_, event, arg1)
         if NS.InitHitStatsChat then
             NS:InitHitStatsChat()
         end
+        if NS.InitHitStatsPieChart then
+            NS:InitHitStatsPieChart()
+        end
         if NS.InitPortraitFade then
             NS:InitPortraitFade()
         end
@@ -516,6 +523,10 @@ SlashCmdList["FOREVERBARS"] = function(msg)
             NS:Print(string.format("Portrait-Sichtbarkeit außerhalb des Kampfes: |cff44ccff%d%%|r", pct))
         else
             NS:Print("Nutzung: |cffffd100/fb portrait 0|r bis |cffffd100100|r (z. B. 30 für 30% Sichtbarkeit).")
+        end
+    elseif cmd == "pie" or cmd == "kuchen" or cmd == "chart" then
+        if NS.TogglePieChart then
+            NS:TogglePieChart()
         end
     elseif cmd == "stats" or cmd == "treffer" then
         if rest == "reset" or rest == "clear" then

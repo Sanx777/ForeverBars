@@ -963,6 +963,9 @@ function NS:ResetHitStats()
 end
 
 function NS:RenderHitStatsChat(force)
+    if self.UpdatePieChart then
+        self:UpdatePieChart()
+    end
     if not self.db or self.db.hitStatsEnabled == false then
         return
     end
@@ -1035,6 +1038,389 @@ function NS:RenderHitStatsChat(force)
 
     if cf.ScrollToBottom then
         pcall(cf.ScrollToBottom, cf)
+    end
+end
+
+-- =========================================================
+-- Interactive Live Pie / Donut Chart (Kuchendiagramm)
+-- 180 radial GPU lines + circular alpha masks (works with /reload!)
+-- =========================================================
+
+local PIE_SEGMENTS = 180
+local PIE_R_INNER = 25
+local PIE_R_OUTER = 62
+
+local function UpdatePieToggleButtonVisual(btn)
+    if not btn or not btn.dot then
+        return
+    end
+    local open = NS.pieFrame and NS.pieFrame:IsShown()
+    if open then
+        btn.dot:SetColorTexture(0.28, 0.94, 0.46, 1.0)
+        btn.label:SetText("|cff66ff88% Kuchen|r")
+    else
+        btn.dot:SetColorTexture(0.32, 0.78, 1.00, 0.85)
+        btn.label:SetText("|cffaad8ff% Kuchen|r")
+    end
+end
+
+function NS:UpdatePieChatButtonVisibility()
+    if not self.pieToggleBtn then
+        return
+    end
+    if self.db and self.db.pieShowChatButton == false then
+        self.pieToggleBtn:Hide()
+    else
+        self.pieToggleBtn:Show()
+        UpdatePieToggleButtonVisual(self.pieToggleBtn)
+    end
+end
+
+function NS:UpdatePieChart()
+    local f = self.pieFrame
+    if not f or not f:IsShown() then
+        return
+    end
+
+    local mode = (self.db and self.db.pieMode) or "SESSION"
+    local b = (mode == "FIGHT") and hitStats.fight or hitStats.session
+    local total = (b and b.total) or 0
+
+    if f.modeBtn then
+        f.modeBtn:SetText(mode == "FIGHT" and "Modus: Letzter Kampf" or "Modus: Session")
+    end
+
+    if total <= 0 then
+        for i = 1, PIE_SEGMENTS do
+            if f.segments[i] then
+                f.segments[i]:SetVertexColor(0.16, 0.19, 0.25, 0.92)
+            end
+        end
+        f.centerPct:SetText("|cff8899aa0%|r")
+        f.centerSub:SetText("0 Angriffe")
+        f.legendHit:SetText("Treffer: |cff55ff550.0%|r (0)")
+        f.legendCrit:SetText("davon Crit: |cffffd1000.0%|r (0)")
+        f.legendMiss:SetText("Verfehlt: |cffff55550.0%|r (0)")
+        f.legendParry:SetText("Pariert: |cffffaa330.0%|r (0)")
+        f.legendDodge:SetText("Ausgew.: |cff66ccff0.0%|r (0)")
+        f.legendOther:SetText("Sonst.: |cffbbbbbb0.0%|r (0)")
+        return
+    end
+
+    local normalHits = math.max(0, b.hits - b.crits)
+    local otherTotal = (b.blocks or 0) + (b.other or 0)
+
+    local slices = {
+        { count = normalHits, r = 0.24, g = 0.92, b = 0.42 }, -- Treffer normal (Grün)
+        { count = b.crits,    r = 1.00, g = 0.84, b = 0.20 }, -- Crit (Gold)
+        { count = b.misses,   r = 1.00, g = 0.30, b = 0.30 }, -- Verfehlt (Rot)
+        { count = b.parries,  r = 1.00, g = 0.62, b = 0.16 }, -- Pariert (Orange)
+        { count = b.dodges,   r = 0.32, g = 0.78, b = 1.00 }, -- Ausgewichen (Blau)
+        { count = otherTotal, r = 0.68, g = 0.72, b = 0.78 }, -- Geblockt/Sonst. (Grau)
+    }
+
+    local acc = 0
+    local curIdx = 1
+    local lastR, lastG, lastB = 0.24, 0.92, 0.42
+    for _, sl in ipairs(slices) do
+        if sl.count > 0 then
+            acc = acc + sl.count
+            local targetIdx = math.floor((acc / total) * PIE_SEGMENTS + 0.5)
+            if targetIdx < curIdx then
+                targetIdx = curIdx
+            end
+            if targetIdx > PIE_SEGMENTS then
+                targetIdx = PIE_SEGMENTS
+            end
+            for i = curIdx, targetIdx do
+                if f.segments[i] then
+                    f.segments[i]:SetVertexColor(sl.r, sl.g, sl.b, 1.0)
+                end
+            end
+            lastR, lastG, lastB = sl.r, sl.g, sl.b
+            curIdx = targetIdx + 1
+        end
+    end
+    while curIdx <= PIE_SEGMENTS do
+        if f.segments[curIdx] then
+            f.segments[curIdx]:SetVertexColor(lastR, lastG, lastB, 1.0)
+        end
+        curIdx = curIdx + 1
+    end
+
+    local hitPct = Pct(b.hits, total)
+    local hitCol = (hitPct >= 80) and "|cff55ff55" or ((hitPct >= 65) and "|cffffd100" or "|cffff6655")
+    f.centerPct:SetText(string.format("%s%.1f%%|r", hitCol, hitPct))
+    f.centerSub:SetText(string.format("%d Angr.", total))
+
+    f.legendHit:SetText(string.format("Treffer: |cff55ff55%.1f%%|r (%d)", hitPct, b.hits))
+    f.legendCrit:SetText(string.format("Crit: |cffffd100%.1f%%|r (%d)", Pct(b.crits, total), b.crits))
+    f.legendMiss:SetText(string.format("Verfehlt: |cffff5555%.1f%%|r (%d)", Pct(b.misses, total), b.misses))
+    f.legendParry:SetText(string.format("Pariert: |cffffaa33%.1f%%|r (%d)", Pct(b.parries, total), b.parries))
+    f.legendDodge:SetText(string.format("Ausgew.: |cff66ccff%.1f%%|r (%d)", Pct(b.dodges, total), b.dodges))
+    f.legendOther:SetText(string.format("Sonst.: |cffbbbbbb%.1f%%|r (%d)", Pct(otherTotal, total), otherTotal))
+end
+
+function NS:TogglePieChart(forceState)
+    if not self.pieFrame then
+        self:InitHitStatsPieChart()
+    end
+    if not self.pieFrame then
+        return
+    end
+    local show
+    if forceState ~= nil then
+        show = forceState and true or false
+    else
+        show = not self.pieFrame:IsShown()
+    end
+    if self.db then
+        self.db.pieShown = show
+    end
+    if show then
+        self.pieFrame:Show()
+        self:UpdatePieChart()
+    else
+        self.pieFrame:Hide()
+    end
+    UpdatePieToggleButtonVisual(self.pieToggleBtn)
+    if self.SyncAllOptionControls then
+        self:SyncAllOptionControls()
+    end
+end
+
+function NS:InitHitStatsPieChart()
+    if self.pieFrame then
+        return
+    end
+
+    local f = CreateFrame("Frame", "ForeverBarsPieChartFrame", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
+    f:SetSize(288, 198)
+    f:SetFrameStrata("MEDIUM")
+    f:SetFrameLevel(18)
+    f:SetClampedToScreen(true)
+    f:SetMovable(true)
+    f:EnableMouse(true)
+    f:RegisterForDrag("LeftButton")
+    f:SetScript("OnDragStart", f.StartMoving)
+    f:SetScript("OnDragStop", function(self)
+        self:StopMovingOrSizing()
+        local point, _, relPoint, x, y = self:GetPoint(1)
+        if NS.db and point and relPoint then
+            NS.db.piePos = { point = point, relPoint = relPoint, x = x, y = y }
+        end
+    end)
+
+    if self.db and type(self.db.piePos) == "table" and self.db.piePos.point then
+        f:SetPoint(self.db.piePos.point, UIParent, self.db.piePos.relPoint or self.db.piePos.point, self.db.piePos.x or 0, self.db.piePos.y or 0)
+    elseif ChatFrame1 then
+        f:SetPoint("BOTTOMLEFT", ChatFrame1, "BOTTOMRIGHT", 14, 0)
+    else
+        f:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", 460, 120)
+    end
+
+    if f.SetBackdrop then
+        f:SetBackdrop({
+            bgFile = "Interface\\Buttons\\WHITE8X8",
+            edgeFile = "Interface\\Buttons\\WHITE8X8",
+            edgeSize = 1.5,
+            insets = { left = 1, right = 1, top = 1, bottom = 1 },
+        })
+        f:SetBackdropColor(0.06, 0.07, 0.10, 0.94)
+        f:SetBackdropBorderColor(0.28, 0.72, 0.96, 0.90)
+    end
+
+    -- Header bar
+    local headerBg = f:CreateTexture(nil, "BACKGROUND")
+    headerBg:SetPoint("TOPLEFT", 2, -2)
+    headerBg:SetPoint("TOPRIGHT", -2, -2)
+    headerBg:SetHeight(24)
+    headerBg:SetColorTexture(0.10, 0.13, 0.19, 0.96)
+
+    local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    title:SetPoint("LEFT", headerBg, "LEFT", 8, 0)
+    title:SetText("|cff44ccffTreffer-Kuchendiagramm|r")
+
+    local closeBtn = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+    closeBtn:SetSize(22, 22)
+    closeBtn:SetPoint("TOPRIGHT", -1, -1)
+    closeBtn:SetScript("OnClick", function()
+        NS:TogglePieChart(false)
+    end)
+
+    local resetMini = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    resetMini:SetSize(42, 18)
+    resetMini:SetPoint("RIGHT", closeBtn, "LEFT", -2, 0)
+    resetMini:SetText("Reset")
+    resetMini:SetScript("OnClick", function()
+        NS:ResetHitStats()
+    end)
+
+    -- Left: 128x128 Crisp Donut-Pie Canvas
+    local pie = CreateFrame("Frame", nil, f)
+    pie:SetSize(128, 128)
+    pie:SetPoint("TOPLEFT", 12, -34)
+
+    -- Subtle outer glow/rim ring
+    local rimMask = pie.CreateMaskTexture and pie:CreateMaskTexture() or nil
+    if rimMask then
+        rimMask:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+        rimMask:SetSize(124, 124)
+        rimMask:SetPoint("CENTER", pie, "CENTER", 0, 0)
+    end
+
+    local pieBg = pie:CreateTexture(nil, "BACKGROUND")
+    pieBg:SetSize(124, 124)
+    pieBg:SetPoint("CENTER", pie, "CENTER", 0, 0)
+    pieBg:SetColorTexture(0.12, 0.14, 0.19, 1.0)
+    if rimMask and pieBg.AddMaskTexture then
+        pcall(pieBg.AddMaskTexture, pieBg, rimMask)
+    end
+
+    -- 180 radial GPU line wedges (clockwise from 12 o'clock)
+    f.segments = {}
+    if pie.CreateLine then
+        local step = (2 * math.pi) / PIE_SEGMENTS
+        for i = 1, PIE_SEGMENTS do
+            local cw = (i - 0.5) * step
+            local sx = math.sin(cw)
+            local cy = math.cos(cw)
+            local line = pie:CreateLine(nil, "ARTWORK")
+            line:SetThickness(3.0)
+            line:SetColorTexture(1, 1, 1, 1)
+            line:SetVertexColor(0.16, 0.19, 0.25, 0.92)
+            line:SetStartPoint("CENTER", pie, sx * PIE_R_INNER, cy * PIE_R_INNER)
+            line:SetEndPoint("CENTER", pie, sx * PIE_R_OUTER, cy * PIE_R_OUTER)
+            if rimMask and line.AddMaskTexture then
+                pcall(line.AddMaskTexture, line, rimMask)
+            end
+            f.segments[i] = line
+        end
+    end
+
+    -- Inner circular cutout disc (turns radial fan into a razor-sharp Donut-Pie!)
+    local innerMask = pie.CreateMaskTexture and pie:CreateMaskTexture() or nil
+    if innerMask then
+        innerMask:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+        innerMask:SetSize(62, 62)
+        innerMask:SetPoint("CENTER", pie, "CENTER", 0, 0)
+    end
+    local innerHole = pie:CreateTexture(nil, "OVERLAY", nil, 1)
+    innerHole:SetSize(62, 62)
+    innerHole:SetPoint("CENTER", pie, "CENTER", 0, 0)
+    innerHole:SetColorTexture(0.06, 0.07, 0.10, 1.0)
+    if innerMask and innerHole.AddMaskTexture then
+        pcall(innerHole.AddMaskTexture, innerHole, innerMask)
+    end
+
+    local centerPct = pie:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    centerPct:SetPoint("CENTER", pie, "CENTER", 0, 6)
+    centerPct:SetText("|cff8899aa0%|r")
+    f.centerPct = centerPct
+
+    local centerSub = pie:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    centerSub:SetPoint("TOP", centerPct, "BOTTOM", 0, -1)
+    centerSub:SetText("0 Angriffe")
+    f.centerSub = centerSub
+
+    -- Right: Color-coded Legend Rows
+    local function CreateLegendRow(yOff, r, g, b)
+        local dot = f:CreateTexture(nil, "OVERLAY")
+        dot:SetSize(8, 8)
+        dot:SetPoint("TOPLEFT", pie, "TOPRIGHT", 10, yOff - 2)
+        dot:SetColorTexture(r, g, b, 1.0)
+
+        local fs = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        fs:SetPoint("LEFT", dot, "RIGHT", 6, 0)
+        fs:SetJustifyH("LEFT")
+        return fs
+    end
+
+    f.legendHit   = CreateLegendRow(-8,   0.24, 0.92, 0.42)
+    f.legendCrit  = CreateLegendRow(-28,  1.00, 0.84, 0.20)
+    f.legendMiss  = CreateLegendRow(-48,  1.00, 0.30, 0.30)
+    f.legendParry = CreateLegendRow(-68,  1.00, 0.62, 0.16)
+    f.legendDodge = CreateLegendRow(-88,  0.32, 0.78, 1.00)
+    f.legendOther = CreateLegendRow(-108, 0.68, 0.72, 0.78)
+
+    -- Bottom mode switch (Session vs. Letzter Kampf)
+    local modeBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    modeBtn:SetSize(150, 20)
+    modeBtn:SetPoint("BOTTOMLEFT", 12, 8)
+    modeBtn:SetText("Modus: Session")
+    modeBtn:SetScript("OnClick", function()
+        if not NS.db then return end
+        NS.db.pieMode = (NS.db.pieMode == "FIGHT") and "SESSION" or "FIGHT"
+        NS:UpdatePieChart()
+    end)
+    f.modeBtn = modeBtn
+
+    local dragHint = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    dragHint:SetPoint("LEFT", modeBtn, "RIGHT", 8, 0)
+    dragHint:SetText("Ziehbar")
+
+    f:Hide()
+    self.pieFrame = f
+
+    -- Sleek 1-Click Toggle Pill Button right at the top-right corner of the Chat Frame!
+    local toggleBtn = CreateFrame("Button", "ForeverBarsPieToggleBtn", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
+    toggleBtn:SetSize(74, 18)
+    toggleBtn:SetFrameStrata("MEDIUM")
+    toggleBtn:SetFrameLevel(15)
+    toggleBtn:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    if ChatFrame1 then
+        toggleBtn:SetPoint("BOTTOMRIGHT", ChatFrame1, "TOPRIGHT", 0, 3)
+    else
+        toggleBtn:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", 360, 180)
+    end
+    if toggleBtn.SetBackdrop then
+        toggleBtn:SetBackdrop({
+            bgFile = "Interface\\Buttons\\WHITE8X8",
+            edgeFile = "Interface\\Buttons\\WHITE8X8",
+            edgeSize = 1,
+        })
+        toggleBtn:SetBackdropColor(0.06, 0.08, 0.12, 0.85)
+        toggleBtn:SetBackdropBorderColor(0.28, 0.68, 0.92, 0.75)
+    end
+
+    local dot = toggleBtn:CreateTexture(nil, "OVERLAY")
+    dot:SetSize(7, 7)
+    dot:SetPoint("LEFT", 6, 0)
+    dot:SetColorTexture(0.32, 0.78, 1.00, 0.85)
+    toggleBtn.dot = dot
+
+    local lbl = toggleBtn:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    lbl:SetPoint("LEFT", dot, "RIGHT", 4, 0)
+    lbl:SetText("|cffaad8ff% Kuchen|r")
+    toggleBtn.label = lbl
+
+    toggleBtn:SetAlpha(0.72)
+    toggleBtn:SetScript("OnEnter", function(self)
+        self:SetAlpha(1.0)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:AddLine("|cff44ccffForeverBars Kuchendiagramm|r")
+        GameTooltip:AddLine("Linksklick: Kuchendiagramm ein-/ausblenden", 0.9, 0.9, 0.9)
+        GameTooltip:AddLine("Rechtsklick: Treffer-Statistik zurücksetzen", 0.7, 0.85, 1.0)
+        GameTooltip:Show()
+    end)
+    toggleBtn:SetScript("OnLeave", function(self)
+        self:SetAlpha(0.72)
+        GameTooltip:Hide()
+    end)
+    toggleBtn:SetScript("OnClick", function(_, mouseBtn)
+        if mouseBtn == "RightButton" then
+            NS:ResetHitStats()
+            NS:Print("Treffer-Statistik wurde zurückgesetzt.")
+        else
+            NS:TogglePieChart()
+        end
+    end)
+
+    self.pieToggleBtn = toggleBtn
+    self:UpdatePieChatButtonVisibility()
+
+    if self.db and self.db.pieShown then
+        self:TogglePieChart(true)
     end
 end
 

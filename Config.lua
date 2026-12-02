@@ -396,7 +396,26 @@ local function BuildHitStatsControls(container, startY)
         end
     )
 
-    local openBtn = CreateBtn(container, "Chat-Tab öffnen / neu erstellen", 205, 24, function()
+    CreateCheckbox(container, "1-Klick \"% Kuchen\"-Button oben rechts am Chat anzeigen", 14, startY - 26,
+        function() return NS.db.pieShowChatButton ~= false end,
+        function(v)
+            NS.db.pieShowChatButton = v
+            if NS.UpdatePieChatButtonVisibility then NS:UpdatePieChatButtonVisibility() end
+        end
+    )
+
+    local pieBtn = CreateBtn(container, "Kuchendiagramm anzeigen", 180, 24, function()
+        if NS.TogglePieChart then
+            NS:TogglePieChart()
+        end
+    end)
+    pieBtn:SetPoint("TOPLEFT", 18, startY - 58)
+    table.insert(syncedControls, function()
+        local shown = NS.pieFrame and NS.pieFrame:IsShown()
+        pieBtn:SetText(shown and "Kuchendiagramm ausblenden" or "Kuchendiagramm anzeigen")
+    end)
+
+    local openBtn = CreateBtn(container, "Chat-Tab öffnen", 118, 24, function()
         NS.db.hitStatsEnabled = true
         if NS.EnsureHitStatsChatWindow then
             local cf = NS:EnsureHitStatsChatWindow(true)
@@ -408,19 +427,19 @@ local function BuildHitStatsControls(container, startY)
         end
         NS:SyncAllOptionControls()
     end)
-    openBtn:SetPoint("TOPLEFT", 18, startY - 36)
+    openBtn:SetPoint("LEFT", pieBtn, "RIGHT", 6, 0)
 
-    local resetBtn = CreateBtn(container, "Statistik zurücksetzen", 175, 24, function()
+    local resetBtn = CreateBtn(container, "Reset (0)", 88, 24, function()
         if NS.ResetHitStats then
             NS:ResetHitStats()
         end
         NS:Print("Treffer-Statistik wurde zurückgesetzt.")
     end)
-    resetBtn:SetPoint("LEFT", openBtn, "RIGHT", 10, 0)
+    resetBtn:SetPoint("LEFT", openBtn, "RIGHT", 6, 0)
 
     local box = CreateFrame("Frame", nil, container, BackdropTemplateMixin and "BackdropTemplate" or nil)
-    box:SetSize(410, 152)
-    box:SetPoint("TOPLEFT", 18, startY - 72)
+    box:SetSize(410, 146)
+    box:SetPoint("TOPLEFT", 18, startY - 92)
     if box.SetBackdrop then
         box:SetBackdrop({
             bgFile = "Interface\\Buttons\\WHITE8X8",
@@ -449,8 +468,8 @@ local function BuildHitStatsControls(container, startY)
             summaryText:SetText(
                 "|cff44ccffLive-Übersicht (Session):|r\n\n" ..
                 "Noch keine Angriffe aufgezeichnet.\n" ..
-                "Sobald du Gegner angreifst, werden hier und im Chat-Tab\n" ..
-                "|cff44ccff[Treffer %]|r alle Prozente live aktualisiert."
+                "Sobald du Gegner angreifst, aktualisieren sich der Chat-Tab\n" ..
+                "|cff44ccff[Treffer %]|r und das |cff66ff88Kuchendiagramm|r live!"
             )
         else
             local otherTotal = (s.blocks or 0) + (s.other or 0)
@@ -479,10 +498,10 @@ local function BuildHitStatsControls(container, startY)
     end)
 
     local tip = container:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    tip:SetPoint("TOPLEFT", 18, startY - 236)
+    tip:SetPoint("TOPLEFT", 18, startY - 248)
     tip:SetPoint("RIGHT", -16, 0)
     tip:SetJustifyH("LEFT")
-    tip:SetText("Tipp: Der Chat-Tab \"Treffer %\" erscheint direkt neben Allgemein & Kampflog. Ziehe den Tab einfach mit der Maus heraus, wenn du ihn dauerhaft als zweites Chat-Fenster daneben stehen haben möchtest! Reset per /fb stats reset.")
+    tip:SetText("Tipp: Klicke oben rechts am Chat auf \"% Kuchen\" (oder tippe /fb pie), um das Kuchendiagramm jederzeit mit einem Klick an- und auszuschalten! Rechtsklick auf den Button setzt die Statistik zurück.")
 end
 
 local function BuildPortraitControls(container, startY)
@@ -1220,7 +1239,7 @@ function NS:InitMinimapButton()
     btn:SetFrameLevel(8)
     btn:SetMovable(true)
     btn:EnableMouse(true)
-    btn:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    btn:RegisterForClicks("LeftButtonUp", "RightButtonUp", "MiddleButtonUp")
     btn:RegisterForDrag("LeftButton")
 
     local bg = btn:CreateTexture(nil, "BACKGROUND")
@@ -1251,7 +1270,9 @@ function NS:InitMinimapButton()
     hl:SetBlendMode("ADD")
 
     btn:SetScript("OnClick", function(_, mouseBtn)
-        if mouseBtn == "RightButton" then
+        if mouseBtn == "MiddleButton" or (mouseBtn == "LeftButton" and IsShiftKeyDown and IsShiftKeyDown()) then
+            if NS.TogglePieChart then NS:TogglePieChart() end
+        elseif mouseBtn == "RightButton" then
             NS:OpenBlizzardOptions()
         else
             NS:ToggleConfigUI()
@@ -1283,6 +1304,7 @@ function NS:InitMinimapButton()
         GameTooltip:AddLine("Combat-Text: " .. ((NS.db and NS.db.fctEnabled ~= false) and "|cff55ff55AN|r" or "|cffff5555AUS|r"), 0.9, 0.9, 0.9)
         GameTooltip:AddLine(" ")
         GameTooltip:AddLine("Linksklick: Live-Vorschau & Schnellmenü", 0.55, 0.90, 1.0)
+        GameTooltip:AddLine("Shift+Klick / Mittelklick: Kuchendiagramm", 0.55, 0.96, 0.72)
         GameTooltip:AddLine("Rechtsklick: WoW-Optionen öffnen", 0.55, 0.90, 1.0)
         GameTooltip:AddLine("Ziehen: Position an der Minimap ändern", 0.65, 0.65, 0.65)
         GameTooltip:Show()
