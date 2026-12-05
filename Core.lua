@@ -1,7 +1,7 @@
 local ADDON_NAME, NS = ...
 _G.ForeverBars = NS
 
-NS.VERSION = "1.8.0"
+NS.VERSION = "1.9.0"
 NS.MEDIA_PATH = "Interface\\AddOns\\" .. ADDON_NAME .. "\\Media\\"
 
 -- =========================================================
@@ -68,7 +68,8 @@ local DEFAULTS = {
     fctDimAutoAttacks = true, -- Normale Auto-Attacks dezent weiß & etwas kleiner als Skills
     fctPartyMode = "MINE_ONLY", -- "MINE_ONLY" | "SHOW_TAGGED" | "SHOW_ALL"
     fctCritGlow = true,    -- Goldener Starburst-Blitz hinter Crits
-    fctCritSound = false,  -- Optionaler knackiger Crit-Sound
+    fctCritSound = false,  -- Optionaler eigener Crit-Sound
+    fctCritSoundStyle = "IMPACT", -- "IMPACT" | "BLADE" | "ARCADE"
     fctHideBlizzard = true,-- Blendet doppelte Standard-WoW-Schadenszahlen aus
 
     -- Hit / Miss / Parry Statistics Chat Window & Pie Chart
@@ -122,6 +123,12 @@ NS.FCT_PARTY_MODES = {
     { key = "MINE_ONLY",   label = "Nur eigene Zahlen (Mitspieler aus)" },
     { key = "SHOW_TAGGED", label = "Mitspieler markiert (Name & kleiner)" },
     { key = "SHOW_ALL",    label = "Alle Zahlen gleich anzeigen" },
+}
+
+NS.FCT_CRIT_SOUNDS = {
+    { key = "IMPACT", label = "Juicy Impact (Punch + Kristall)", path = NS.MEDIA_PATH .. "Sounds\\crit_impact.ogg" },
+    { key = "BLADE",  label = "Klingen-Clang (Metallisch)",      path = NS.MEDIA_PATH .. "Sounds\\crit_blade.ogg" },
+    { key = "ARCADE", label = "Arcade-Pop (Knackig)",            path = NS.MEDIA_PATH .. "Sounds\\crit_arcade.ogg" },
 }
 
 NS.TICK_MODES = {

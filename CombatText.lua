@@ -11,7 +11,28 @@ local SafeNumber = NS.SafeNumber
 -- =========================================================
 
 local CRIT_BURST_TEX = NS.MEDIA_PATH .. "crit_burst.tga"
-local CRIT_SOUND_ID = (SOUNDKIT and SOUNDKIT.IG_QUEST_LIST_COMPLETE) or 878
+
+function NS:PlayCritSound()
+    local key = (self.db and self.db.fctCritSoundStyle) or "IMPACT"
+    local soundPath = NS.MEDIA_PATH .. "Sounds\\crit_impact.ogg"
+    if NS.FCT_CRIT_SOUNDS then
+        for _, item in ipairs(NS.FCT_CRIT_SOUNDS) do
+            if item.key == key and item.path then
+                soundPath = item.path
+                break
+            end
+        end
+    end
+    if PlaySoundFile then
+        local ok, willPlay = pcall(PlaySoundFile, soundPath, "SFX")
+        if ok and willPlay then
+            return
+        end
+    end
+    if PlaySound then
+        pcall(PlaySound, (SOUNDKIT and SOUNDKIT.IG_QUEST_LIST_COMPLETE) or 878, "SFX")
+    end
+end
 
 -- Universal Element & Damage-Type Palette (class-agnostic!)
 -- Physical Auto-Attack: Crisp White
@@ -413,7 +434,7 @@ function NS:SpawnCombatNumber(cx, cy, rawAmount, isCrit, isHeal, schoolMask, lab
     end
 
     if isCrit and self.db.fctCritSound and not isPartyTagged then
-        pcall(PlaySound, CRIT_SOUND_ID, "SFX")
+        self:PlayCritSound()
     end
 
     -- Apply manual user X & Y offsets (default centered nicely above the mob's nameplate!)

@@ -379,10 +379,29 @@ local function BuildCombatTextControls(container, startY)
         function() return NS.db.fctCritGlow ~= false end,
         function(v) NS.db.fctCritGlow = v end
     )
-    CreateCheckbox(container, "Knackiger Sound-Effekt bei Crits abspielen", 14, startY - 258,
+    local critSndCb = CreateCheckbox(container, "Crit-Sound:", 14, startY - 258,
         function() return NS.db.fctCritSound == true end,
-        function(v) NS.db.fctCritSound = v end
+        function(v)
+            NS.db.fctCritSound = v
+            if v and NS.PlayCritSound then NS:PlayCritSound() end
+        end
     )
+
+    local critSndBtn = CreateBtn(container, "", 226, 20, function()
+        NS.db.fctCritSoundStyle = CycleKey(NS.FCT_CRIT_SOUNDS, NS.db.fctCritSoundStyle or "IMPACT")
+        NS.db.fctCritSound = true
+        NS:SyncAllOptionControls()
+        if NS.PlayCritSound then NS:PlayCritSound() end
+    end)
+    critSndBtn:SetPoint("LEFT", critSndCb, "RIGHT", 76, 0)
+    table.insert(syncedControls, function()
+        critSndBtn:SetText(FindLabel(NS.FCT_CRIT_SOUNDS, NS.db.fctCritSoundStyle or "IMPACT"))
+    end)
+
+    local critSndTest = CreateBtn(container, "Hören", 54, 20, function()
+        if NS.PlayCritSound then NS:PlayCritSound() end
+    end)
+    critSndTest:SetPoint("LEFT", critSndBtn, "RIGHT", 6, 0)
     CreateCheckbox(container, "Standard-WoW-Schadenszahlen ausblenden (keine Doppel-Zahlen)", 14, startY - 280,
         function() return NS.db.fctHideBlizzard ~= false end,
         function(v)
