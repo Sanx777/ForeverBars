@@ -10,7 +10,7 @@ Erweitert die Namensplaketten (`V` / `Shift+V`) in **World of Warcraft: Forever*
 - **Schwimmendes Ende & Schadens-Nachlauf:** 6-Frame-Flüssigkeitswelle am rechten Rand der HP-Bar (Position & Breite manuell justierbar, bei 100 % HP automatisch deaktiviert) + weich nachgleitender Schadens-Balken — passt sich automatisch der Einheitenfarbe an (**Rot** feindlich, **Gelb** neutral, **Hellblau** Gruppe, **Grün** freundlich, **Grau** getapped).
 - **Armor-Shred-Effekt:** Zerrissene/rissige HP-Bar + zersplittertes Schild-Icon bei Rüstungs-Debuffs (*Rüstung zerreißen / Sunder Armor*, *Rüstung schwächen / Expose Armor*, *Feenfeuer / Faerie Fire*, *Fluch der Tollkühnheit* u. a.).
 - **Crit-Wackeln & Tod-Zerspringen:** Bei kritischen Treffern wackelt die Anzeige kurz und blitzt golden auf; beim Tod eines Gegners zerspringt die HP-Bar in 12 fliegende Splitter mit Schwerkraft-Animation.
-- **Satisfying Floating Combat-Text (3D direkt am Gegner):** Wuchtige Schadenszahlen (skalierbar bis `400 %`) direkt an der 3D-Namensplakette des Gegners verankert (umschaltbar zwischen *Direkt am Gegner* und *Bildschirmmitte*), mit 7 Schriftarten, 3D-Schatten-Extrusion, **`CRIT!`**-Header, 4 Flugbahnen, X/Y-Feinjustierung, **Auto-Attack- vs. Skill-Erkennung** sowie universeller **Elementar-Farbpalette**.
+- **Satisfying Floating Combat-Text (3D direkt am Gegner):** Wuchtige Schadenszahlen (skalierbar bis `400 %`) direkt an der 3D-Namensplakette des Gegners verankert (umschaltbar zwischen *Direkt am Gegner* und *Bildschirmmitte*), mit 7 Schriftarten (inkl. *Friz Quadrata*, *Russo One*, *Anton*, *Bangers*), 3D-Schatten-Extrusion, **`CRIT!`**-Header, 4 Flugbahnen, **Mitspieler-Filter & Klassen-Namens-Tag** (*Nur eigene Zahlen* / *Mitspieler markiert mit `[Name]`* / *Alle gleich*), **Auto-Attack- vs. Skill-Erkennung** sowie universeller **Elementar-Farbpalette**.
 - **Treffer-Statistik Chat-Tab (`Treffer %`) & Live-Kuchendiagramm:** Erstellt automatisch ein eigenes WoW-Chat-Fenster (Tab direkt neben *Allgemein* & *Kampflog*, auch frei herausziehbar!) **plus** ein frei verschiebbares, farbcodiertes **Live-Kuchendiagramm** (per 1-Klick-Button **`% Kuchen`** oben rechts am Chat oder `/fb pie` an- und ausschaltbar) für **Treffer (Hit)**, **Crits**, **Verfehlt (Miss)**, **Pariert (Parry)**, **Ausgewichen (Dodge)** und **Geblockt/Sonst.** (Session & letzter Kampf).
 - **Portrait-Transparenz außerhalb des Kampfes:** Blendet dein eigenes `PlayerFrame`-Portrait außerhalb des Kampfes sanft auf **0 % – 100 %** Sichtbarkeit ab (inkl. Schieberegler, Schnell-Presets und Mouseover-Aufblenden) — im Kampf sofort wieder 100 % sichtbar.
 - **Einstellungen & Minimap-Icon:** Vollständig integriert unter **ESC → Optionen → AddOns → ForeverBars**, über das verschiebbare **Minimap-Icon** oben rechts sowie über **`/fb`** (inkl. interaktiver Live-Vorschau).
@@ -26,7 +26,7 @@ Erweitert die Namensplaketten (`V` / `Shift+V`) in **World of Warcraft: Forever*
    ```
 
 ### Option B: Manuell per fertiger Release-ZIP (ohne Umbenennen)
-1. Lade unter [**Releases**](https://github.com/Sanx777/ForeverBars/releases/latest) die aktuelle **`ForeverBars-v1.7.1.zip`** herunter.
+1. Lade unter [**Releases**](https://github.com/Sanx777/ForeverBars/releases/latest) die aktuelle **`ForeverBars-v1.8.0.zip`** herunter.
 2. Entpacke den Ordner `ForeverBars` direkt nach:
    ```text
    World of Warcraft\_forever_\Interface\AddOns\

@@ -232,6 +232,14 @@ local function AcquirePopup()
     critTag:Hide()
     p.critTag = critTag
 
+    -- Layer 5: Optional Class-Colored Source Tag underneath Party Members' numbers ([Name])
+    local sourceTag = p:CreateFontString(nil, "OVERLAY", nil, 6)
+    sourceTag:SetPoint("TOP", fs, "BOTTOM", 0, 2)
+    SafeSetFont(sourceTag, "Fonts\\ARIALN.TTF", 10, "OUTLINE")
+    sourceTag:SetTextColor(0.45, 0.85, 1.00, 0.95)
+    sourceTag:Hide()
+    p.sourceTag = sourceTag
+
     p:Hide()
     return p
 end
@@ -264,7 +272,15 @@ function NS:ApplyBlizzardFCTCVar()
     end
 end
 
-function NS:SpawnCombatNumber(cx, cy, rawAmount, isCrit, isHeal, schoolMask, labelOverride, hitKind, anchorFrame, isPreview)
+local function GetClassColorRGB(classFile)
+    if classFile and RAID_CLASS_COLORS and RAID_CLASS_COLORS[classFile] then
+        local c = RAID_CLASS_COLORS[classFile]
+        return c.r or 0.45, c.g or 0.85, c.b or 1.00
+    end
+    return 0.45, 0.85, 1.00
+end
+
+function NS:SpawnCombatNumber(cx, cy, rawAmount, isCrit, isHeal, schoolMask, labelOverride, hitKind, anchorFrame, isPreview, partyMeta)
     if not self.db or not self.db.fctEnabled then
         return
     end
@@ -275,6 +291,7 @@ function NS:SpawnCombatNumber(cx, cy, rawAmount, isCrit, isHeal, schoolMask, lab
     local p = AcquirePopup()
     local fontPath = GetActiveFontPath()
     local userScale = math.max(0.60, math.min(4.0, self.db.fctScale or 1.1))
+    local isPartyTagged = (partyMeta ~= nil and partyMeta.isParty == true)
 
     local isAuto = (hitKind == "AUTO")
     local isBleed = (hitKind == "BLEED")
@@ -286,6 +303,10 @@ function NS:SpawnCombatNumber(cx, cy, rawAmount, isCrit, isHeal, schoolMask, lab
     end
     if labelOverride then
         baseSize = 15
+    end
+    if isPartyTagged then
+        -- Visually subordinate: party members' numbers render noticeably smaller than your own!
+        baseSize = math.max(12, math.floor(baseSize * 0.68 + 0.5))
     end
 
     local num = SafeNumber(rawAmount)
@@ -343,10 +364,16 @@ function NS:SpawnCombatNumber(cx, cy, rawAmount, isCrit, isHeal, schoolMask, lab
     else
         r, g, b = ResolveSchoolColor(schoolMask, isHeal, isCrit, hitKind)
     end
+    if isPartyTagged then
+        -- Slightly soften party numbers so YOUR damage pops in the foreground
+        r = r * 0.82 + 0.12
+        g = g * 0.82 + 0.12
+        b = b * 0.82 + 0.14
+    end
     p.text:SetTextColor(r, g, b, 1.0)
 
     -- "CRIT!" header tag + radiant starburst halo
-    if isCrit then
+    if isCrit and not isPartyTagged then
         local tagSize = math.max(10, math.floor(finalFontSize * 0.38))
         SafeSetFont(p.critTag, fontPath, tagSize, "THICKOUTLINE")
         p.critTag:Show()
@@ -354,28 +381,48 @@ function NS:SpawnCombatNumber(cx, cy, rawAmount, isCrit, isHeal, schoolMask, lab
         p.critTag:Hide()
     end
 
-    if isCrit and self.db.fctCritGlow then
+    -- Class-colored party member label ([Name] or [Gruppe]) underneath party numbers
+    if isPartyTagged and p.sourceTag then
+        local srcName = (partyMeta.name and partyMeta.name ~= "") and partyMeta.name or "Gruppe"
+        if string.len(srcName) > 12 then
+            srcName = string.sub(srcName, 1, 11) .. "."
+        end
+        local cr, cg, cb = GetClassColorRGB(partyMeta.classFile)
+        local tagPx = math.max(9, math.min(16, math.floor(finalFontSize * 0.48)))
+        SafeSetFont(p.sourceTag, "Fonts\\ARIALN.TTF", tagPx, "OUTLINE")
+        p.sourceTag:SetTextColor(cr, cg, cb, 0.96)
+        p.sourceTag:SetText("[" .. srcName .. "]")
+        p.sourceTag:Show()
+    elseif p.sourceTag then
+        p.sourceTag:Hide()
+    end
+
+    if isCrit and self.db.fctCritGlow and not isPartyTagged then
         local burstSize = math.floor(finalFontSize * 2.85)
         p.burst:SetSize(burstSize, burstSize)
         p.burst:SetVertexColor(1.0, 0.74, 0.18, 0.95)
         p.burst:Show()
     elseif not labelOverride and self.db.fctCritGlow then
         -- Subtle soft school-colored glow behind normal hits for modern arcade feel
-        local glowSize = math.floor(finalFontSize * 1.75)
+        local glowSize = math.floor(finalFontSize * (isPartyTagged and 1.35 or 1.75))
         p.burst:SetSize(glowSize, glowSize)
-        p.burst:SetVertexColor(r, g, b, 0.34)
+        p.burst:SetVertexColor(r, g, b, isPartyTagged and 0.20 or 0.34)
         p.burst:Show()
     else
         p.burst:Hide()
     end
 
-    if isCrit and self.db.fctCritSound then
+    if isCrit and self.db.fctCritSound and not isPartyTagged then
         pcall(PlaySound, CRIT_SOUND_ID, "SFX")
     end
 
     -- Apply manual user X & Y offsets (default centered nicely above the mob's nameplate!)
     local offX = (self.db.fctOffsetX ~= nil) and self.db.fctOffsetX or 0
     local offY = (self.db.fctOffsetY ~= nil) and self.db.fctOffsetY or 22
+    if isPartyTagged then
+        -- Offset party numbers slightly left so they don't stack on top of your own hits
+        offX = offX - 28
+    end
 
     sideFlip = -sideFlip
     local style = self.db.fctStyle or "FOUNTAIN"
@@ -389,7 +436,8 @@ function NS:SpawnCombatNumber(cx, cy, rawAmount, isCrit, isHeal, schoolMask, lab
     end
 
     p.elapsed = 0
-    p.isCrit = isCrit
+    p.isCrit = isCrit and (not isPartyTagged)
+    p.maxAlpha = isPartyTagged and 0.78 or 1.0
     p.style = style
     p.offX = offX + extraX
     p.offY = offY + extraY
@@ -449,9 +497,9 @@ function NS:SpawnCombatNumber(cx, cy, rawAmount, isCrit, isHeal, schoolMask, lab
 
     local initScale = 0.52 * (p.sizeMult or 1.0)
     p:SetFrameStrata(isPreview and "TOOLTIP" or "HIGH")
-    p:SetFrameLevel(isCrit and 45 or 30)
+    p:SetFrameLevel(isCrit and 45 or (isPartyTagged and 22 or 30))
     p:SetScale(initScale)
-    p:SetAlpha(1.0)
+    p:SetAlpha(p.maxAlpha or 1.0)
     p:ClearAllPoints()
     if p.anchorFrame then
         local okSet = pcall(p.SetPoint, p, "CENTER", p.anchorFrame, "CENTER", p.offX / initScale, p.offY / initScale)
@@ -506,6 +554,97 @@ end
 -- Event Listener & Smooth Spring-Pop Physics Loop
 -- =========================================================
 
+local CLASS_SCHOOLS = {
+    WARRIOR = 1,                  -- Physical
+    ROGUE   = 1 + 8,              -- Physical + Poison/Nature
+    MAGE    = 4 + 16 + 64,        -- Fire + Frost + Arcane
+    WARLOCK = 4 + 32,             -- Fire + Shadow
+    PRIEST  = 2 + 32,             -- Holy + Shadow
+    PALADIN = 1 + 2,              -- Physical + Holy
+    HUNTER  = 1 + 4 + 8 + 64,     -- Physical + Fire + Nature + Arcane
+    SHAMAN  = 1 + 4 + 8 + 16,     -- Physical + Fire + Nature + Frost
+    DRUID   = 1 + 8 + 64,         -- Physical + Nature + Arcane
+}
+
+local function MaskMatchesClass(mask, classFile)
+    if not mask or not classFile then
+        return true
+    end
+    local allowed = CLASS_SCHOOLS[classFile]
+    if not allowed then
+        return true
+    end
+    if bit and bit.band then
+        return bit.band(mask, allowed) > 0
+    end
+    return mask == allowed
+end
+
+local function IsGroupUnitToken(u)
+    if not u or IsSecret(u) then
+        return false
+    end
+    if string.find(u, "^party%d+$") or string.find(u, "^raid%d+$") then
+        local okSelf, isSelf = pcall(UnitIsUnit, u, "player")
+        return not (okSelf and SafeBool(isSelf))
+    end
+    return false
+end
+
+local function IterateGroupMembers(cb)
+    if IsInRaid and SafeBool(IsInRaid()) then
+        local n = (GetNumGroupMembers and SafeNumber(GetNumGroupMembers())) or 0
+        for i = 1, n do
+            local u = "raid" .. i
+            local okSelf, isSelf = pcall(UnitIsUnit, u, "player")
+            if not (okSelf and SafeBool(isSelf)) then
+                if cb(u) then return end
+            end
+        end
+    else
+        for i = 1, 4 do
+            local u = "party" .. i
+            if UnitExists and SafeBool(UnitExists(u)) then
+                if cb(u) then return end
+            end
+        end
+    end
+end
+
+local function FindDebuffOwnersOnUnit(unit)
+    local playerHasDebuff = false
+    local partyUnit, partyName, partyClass = nil, nil, nil
+    if not unit or IsSecret(unit) then
+        return false, nil, nil, nil
+    end
+    if C_Secrets and C_Secrets.ShouldAurasBeSecret then
+        local ok, secret = pcall(C_Secrets.ShouldAurasBeSecret)
+        if ok and SafeBool(secret) then
+            return false, nil, nil, nil
+        end
+    end
+    if C_UnitAuras and C_UnitAuras.GetAuraDataByIndex then
+        for i = 1, 40 do
+            local ok, aura = pcall(C_UnitAuras.GetAuraDataByIndex, unit, i, "HARMFUL")
+            if not ok or not aura or IsSecret(aura) then
+                break
+            end
+            local src = SafeString(aura.sourceUnit)
+            if src == "player" or src == "pet" then
+                playerHasDebuff = true
+            elseif src and IsGroupUnitToken(src) and not partyUnit then
+                partyUnit = src
+                partyName = SafeString(UnitName and UnitName(src))
+                if UnitClass then
+                    local _, cf = UnitClass(src)
+                    partyClass = SafeString(cf)
+                end
+            end
+        end
+    end
+    return playerHasDebuff, partyUnit, partyName, partyClass
+end
+
 function NS:InitCombatText()
     if self.fctFrame then
         return
@@ -516,14 +655,201 @@ function NS:InitCombatText()
     f:RegisterEvent("PLAYER_ENTERING_WORLD")
     f:RegisterEvent("PLAYER_REGEN_DISABLED")
     f:RegisterEvent("PLAYER_REGEN_ENABLED")
+    f:RegisterEvent("PLAYER_ENTER_COMBAT")
+    f:RegisterEvent("PLAYER_LEAVE_COMBAT")
     f:RegisterEvent("UNIT_SPELLCAST_SENT")
     f:RegisterEvent("UNIT_SPELLCAST_SUCCEEDED")
+    f:RegisterEvent("UNIT_SPELLCAST_CHANNEL_START")
+    f:RegisterEvent("UNIT_SPELLCAST_CHANNEL_STOP")
+
+    local playerClass = nil
+    if UnitClass then
+        local _, cf = UnitClass("player")
+        playerClass = SafeString(cf)
+    end
 
     local lastPlayerActionAt = 0
+    local playerCastWindowUntil = 0
     local pendingSkillUntil = 0
     local pendingSkillTokens = 0
     local lastCombatExitAt = 0
     local inPlayerCombat = false
+    local playerAutoAttacking = false
+    local playerChanneling = false
+    local recentPlayerSwings = {}
+    local partyCasts = {}
+    local partyChanneling = {}
+
+    local function FindPartySourceForHit(unit, mask, now)
+        -- 1. Check recent unused casts from party/raid members whose class matches the hit's school
+        for i = #partyCasts, 1, -1 do
+            local c = partyCasts[i]
+            if now > c.expires then
+                table.remove(partyCasts, i)
+            elseif not c.used and MaskMatchesClass(mask, c.classFile) then
+                c.used = true
+                return c.name or "Gruppe", c.classFile
+            end
+        end
+
+        -- 2. Check actively channeling party/raid members whose class matches the hit's school
+        for pUnit, info in pairs(partyChanneling) do
+            if info and now <= info.expires and MaskMatchesClass(mask, info.classFile) then
+                return info.name or "Gruppe", info.classFile
+            end
+        end
+
+        -- 3. Check party debuff owner on this target (catches party DoTs like Corruption / SW:Pain / Bleeds!)
+        local _, _, debuffName, debuffClass = FindDebuffOwnersOnUnit(unit)
+        if debuffName and MaskMatchesClass(mask, debuffClass) then
+            return debuffName, debuffClass
+        end
+
+        -- 4. Check party/raid member currently targeting this exact mob whose class matches the school
+        local tgtName, tgtClass = nil, nil
+        IterateGroupMembers(function(u)
+            local okT, same = pcall(UnitIsUnit, u .. "target", unit)
+            if okT and SafeBool(same) then
+                local _, cf = UnitClass(u)
+                cf = SafeString(cf)
+                if MaskMatchesClass(mask, cf) then
+                    tgtName = SafeString(UnitName(u)) or "Gruppe"
+                    tgtClass = cf
+                    return true
+                end
+            end
+        end)
+        if tgtName then
+            return tgtName, tgtClass
+        end
+
+        -- 5. Fallback: any group member whose class owns this school
+        local anyName, anyClass = nil, nil
+        IterateGroupMembers(function(u)
+            local _, cf = UnitClass(u)
+            cf = SafeString(cf)
+            if MaskMatchesClass(mask, cf) then
+                anyName = SafeString(UnitName(u)) or "Gruppe"
+                anyClass = cf
+                return true
+            end
+        end)
+        if anyName then
+            return anyName, anyClass
+        end
+
+        return "Gruppe", nil
+    end
+
+    local function HasMeleePartyMemberOnUnit(unit)
+        local foundName, foundClass = nil, nil
+        IterateGroupMembers(function(u)
+            local _, cf = UnitClass(u)
+            cf = SafeString(cf)
+            if cf and MaskMatchesClass(1, cf) then
+                local okT, same = pcall(UnitIsUnit, u .. "target", unit)
+                if okT and SafeBool(same) then
+                    foundName = SafeString(UnitName(u)) or "Gruppe"
+                    foundClass = cf
+                    return true
+                end
+            end
+        end)
+        return foundName, foundClass
+    end
+
+    -- Classifies whether a UNIT_COMBAT hit belongs to "PLAYER" or "PARTY" (+ source name & class!)
+    local function ClassifyHitOwner(unit, act, mask, hasPlayerSkillToken)
+        local now = GetTime()
+        local inGroup = (IsInGroup and SafeBool(IsInGroup())) or ((GetNumGroupMembers and (SafeNumber(GetNumGroupMembers()) or 0)) > 1)
+        local matchesMine = MaskMatchesClass(mask, playerClass)
+        local recentlyCast = (now <= playerCastWindowUntil) or playerChanneling
+
+        -- Solo fast-path: only flag clear open-world passerby magic hits that don't match our class
+        if not inGroup then
+            if mask ~= 1 and not matchesMine and not recentlyCast then
+                return "PARTY", "Mitspieler", nil
+            end
+            return "PLAYER", nil, nil
+        end
+
+        -- 1. If we just consumed our own physical Skill-Token -> definitely OURS
+        if hasPlayerSkillToken then
+            return "PLAYER", nil, nil
+        end
+
+        -- 2. Damage school does NOT belong to our class (e.g. Mage Frostbolt/Fireball while you are a Rogue/Warrior)
+        if not matchesMine and not recentlyCast then
+            local pName, pClass = FindPartySourceForHit(unit, mask, now)
+            return "PARTY", pName, pClass
+        end
+
+        -- 3. Physical hit while we are NOT in melee range and NOT a Hunter (and didn't just cast/throw)
+        if mask == 1 and playerClass ~= "HUNTER" and not recentlyCast then
+            if CheckInteractDistance then
+                local okD, close = pcall(CheckInteractDistance, unit, 3)
+                if okD and not SafeBool(close) then
+                    local pName, pClass = FindPartySourceForHit(unit, 1, now)
+                    return "PARTY", pName, pClass
+                end
+            end
+        end
+
+        -- 4. Player is completely idle (not auto-attacking, not channeling, didn't cast in last 1.25s)
+        if not playerAutoAttacking and not playerChanneling and (now - lastPlayerActionAt) > 1.25 then
+            local playerHasDot = FindDebuffOwnersOnUnit(unit)
+            if not playerHasDot then
+                local pName, pClass = FindPartySourceForHit(unit, mask, now)
+                return "PARTY", pName, pClass
+            end
+        end
+
+        -- 5. Active party cast window match (e.g. 2 casters or 2 melee in the same group)
+        if (now - lastPlayerActionAt) > 0.25 and not playerChanneling then
+            for i = #partyCasts, 1, -1 do
+                local c = partyCasts[i]
+                if now > c.expires then
+                    table.remove(partyCasts, i)
+                elseif not c.used and MaskMatchesClass(mask, c.classFile) then
+                    -- For physical hits, only attribute to party cast if we aren't mid-cast ourselves
+                    if mask ~= 1 or not playerAutoAttacking or (now - c.at) <= 0.22 then
+                        c.used = true
+                        return "PARTY", c.name or "Gruppe", c.classFile
+                    end
+                end
+            end
+        end
+
+        -- 6. Melee white swing-budget guard (catches extra melee swings from a Warrior/Rogue teammate!)
+        if mask == 1 and playerAutoAttacking and UnitAttackSpeed then
+            local okSpd, mainSpd, offSpd = pcall(UnitAttackSpeed, "player")
+            mainSpd = okSpd and SafeNumber(mainSpd) or nil
+            offSpd = okSpd and SafeNumber(offSpd) or nil
+            if mainSpd and mainSpd > 0.4 then
+                local isDW = (offSpd ~= nil and offSpd > 0.4)
+                local minSpd = isDW and math.min(mainSpd, offSpd) or mainSpd
+                local window = minSpd * 0.52
+                local cap = isDW and 2 or 1
+
+                for i = #recentPlayerSwings, 1, -1 do
+                    if (now - recentPlayerSwings[i]) > window then
+                        table.remove(recentPlayerSwings, i)
+                    end
+                end
+
+                if #recentPlayerSwings >= cap then
+                    local mName, mClass = HasMeleePartyMemberOnUnit(unit)
+                    if mName then
+                        return "PARTY", mName, mClass
+                    end
+                else
+                    table.insert(recentPlayerSwings, now)
+                end
+            end
+        end
+
+        return "PLAYER", nil, nil
+    end
 
     local function IsPlayerEngagedWithUnit(unit)
         local now = GetTime()
@@ -575,6 +901,10 @@ function NS:InitCombatText()
     f:SetScript("OnEvent", function(_, event, unit, action, flagText, amount, schoolMask)
         if event == "PLAYER_ENTERING_WORLD" then
             inPlayerCombat = SafeBool(UnitAffectingCombat and UnitAffectingCombat("player"))
+            if UnitClass then
+                local _, cf = UnitClass("player")
+                playerClass = SafeString(cf) or playerClass
+            end
             NS:ApplyBlizzardFCTCVar()
             if NS.db and NS.db.hitStatsEnabled ~= false and C_Timer and C_Timer.After then
                 C_Timer.After(1.2, function()
@@ -587,21 +917,50 @@ function NS:InitCombatText()
             return
         elseif event == "PLAYER_REGEN_DISABLED" then
             inPlayerCombat = true
+            recentPlayerSwings = {}
             if NS.BeginHitStatsFight then
                 NS:BeginHitStatsFight()
             end
             return
         elseif event == "PLAYER_REGEN_ENABLED" then
             inPlayerCombat = false
+            playerAutoAttacking = false
+            playerChanneling = false
             lastCombatExitAt = GetTime()
             NS:ApplyBlizzardFCTCVar()
             if NS.RenderHitStatsChat then
                 NS:RenderHitStatsChat(true)
             end
             return
-        elseif event == "UNIT_SPELLCAST_SENT" or event == "UNIT_SPELLCAST_SUCCEEDED" then
+        elseif event == "PLAYER_ENTER_COMBAT" then
+            playerAutoAttacking = true
+            return
+        elseif event == "PLAYER_LEAVE_COMBAT" then
+            playerAutoAttacking = false
+            return
+        elseif event == "UNIT_SPELLCAST_CHANNEL_START" then
             if unit == "player" then
-                local now = GetTime()
+                playerChanneling = true
+                lastPlayerActionAt = GetTime()
+            elseif IsGroupUnitToken(unit) then
+                local _, cf = UnitClass(unit)
+                partyChanneling[unit] = {
+                    name = SafeString(UnitName(unit)) or "Gruppe",
+                    classFile = SafeString(cf),
+                    expires = GetTime() + 8.0,
+                }
+            end
+            return
+        elseif event == "UNIT_SPELLCAST_CHANNEL_STOP" then
+            if unit == "player" then
+                playerChanneling = false
+            elseif unit and partyChanneling[unit] then
+                partyChanneling[unit] = nil
+            end
+            return
+        elseif event == "UNIT_SPELLCAST_SENT" or event == "UNIT_SPELLCAST_SUCCEEDED" then
+            local now = GetTime()
+            if unit == "player" or unit == "pet" then
                 lastPlayerActionAt = now
                 if event == "UNIT_SPELLCAST_SUCCEEDED" then
                     -- Arm a 1-hit Skill-Token for physical skill detection (tight window in melee, longer for ranged shots)
@@ -612,6 +971,22 @@ function NS:InitCombatText()
                     end
                     pendingSkillUntil = now + (inMelee and 0.18 or 0.55)
                     pendingSkillTokens = 1
+                    playerCastWindowUntil = now + (inMelee and 0.45 or 1.20)
+                end
+            elseif event == "UNIT_SPELLCAST_SUCCEEDED" and IsGroupUnitToken(unit) then
+                local pName = SafeString(UnitName and UnitName(unit)) or "Gruppe"
+                local _, cf = UnitClass(unit)
+                cf = SafeString(cf)
+                table.insert(partyCasts, {
+                    unit = unit,
+                    name = pName,
+                    classFile = cf,
+                    at = now,
+                    expires = now + 1.15,
+                    used = false,
+                })
+                while #partyCasts > 14 do
+                    table.remove(partyCasts, 1)
                 end
             end
             return
@@ -653,11 +1028,14 @@ function NS:InitCombatText()
             return
         end
 
+        local partyMode = NS.db.fctPartyMode or "MINE_ONLY"
         local cx, cy, anchorFrame = GetUnitSpawnTarget(unit)
+
         if act == "WOUND" then
             local isCrit = string.find(string.upper(flag), "CRIT", 1, true) ~= nil
             local mask = SafeNumber(schoolMask) or 1
             local hitKind = "SKILL"
+            local consumedPlayerSkill = false
 
             if mask == 1 then
                 local now = GetTime()
@@ -665,6 +1043,7 @@ function NS:InitCombatText()
                     -- Consumed physical Skill-Token (e.g. Sinister Strike, Eviscerate, Mortal Strike, Aimed Shot)
                     pendingSkillTokens = pendingSkillTokens - 1
                     hitKind = "SKILL"
+                    consumedPlayerSkill = true
                 else
                     -- Distinguish Physical Bleed DoT vs White Auto-Attack
                     local hasBleed = UnitHasBleedDebuff(unit)
@@ -689,18 +1068,48 @@ function NS:InitCombatText()
                 end
             end
 
-            if NS.RecordCombatOutcome then
-                NS:RecordCombatOutcome("WOUND", amount, isCrit, hitKind, schoolMask)
-            end
-            if NS.db.fctEnabled then
-                NS:SpawnCombatNumber(cx, cy, amount, isCrit, false, schoolMask, nil, hitKind, anchorFrame)
+            local owner, srcName, srcClass = ClassifyHitOwner(unit, act, mask, consumedPlayerSkill)
+            if owner == "PLAYER" then
+                if NS.RecordCombatOutcome then
+                    NS:RecordCombatOutcome("WOUND", amount, isCrit, hitKind, schoolMask)
+                end
+                if NS.db.fctEnabled then
+                    NS:SpawnCombatNumber(cx, cy, amount, isCrit, false, schoolMask, nil, hitKind, anchorFrame, false, nil)
+                end
+            else
+                -- Party / Other player's damage: never pollute YOUR personal Hit/Miss/Parry stats!
+                if NS.db.fctEnabled then
+                    if partyMode == "SHOW_TAGGED" then
+                        NS:SpawnCombatNumber(cx, cy, amount, isCrit, false, schoolMask, nil, hitKind, anchorFrame, false, {
+                            isParty = true,
+                            name = srcName,
+                            classFile = srcClass,
+                        })
+                    elseif partyMode == "SHOW_ALL" then
+                        NS:SpawnCombatNumber(cx, cy, amount, isCrit, false, schoolMask, nil, hitKind, anchorFrame, false, nil)
+                    end
+                    -- MINE_ONLY: cleanly suppressed!
+                end
             end
         elseif MISS_LABELS[act] then
-            if NS.RecordCombatOutcome then
-                NS:RecordCombatOutcome(act, nil, false, "AUTO", 1)
-            end
-            if NS.db.fctEnabled then
-                NS:SpawnCombatNumber(cx, cy, nil, false, false, 1, MISS_LABELS[act], "AUTO", anchorFrame)
+            local owner, srcName, srcClass = ClassifyHitOwner(unit, act, 1, false)
+            if owner == "PLAYER" then
+                if NS.RecordCombatOutcome then
+                    NS:RecordCombatOutcome(act, nil, false, "AUTO", 1)
+                end
+                if NS.db.fctEnabled then
+                    NS:SpawnCombatNumber(cx, cy, nil, false, false, 1, MISS_LABELS[act], "AUTO", anchorFrame, false, nil)
+                end
+            elseif NS.db.fctEnabled then
+                if partyMode == "SHOW_TAGGED" then
+                    NS:SpawnCombatNumber(cx, cy, nil, false, false, 1, MISS_LABELS[act], "AUTO", anchorFrame, false, {
+                        isParty = true,
+                        name = srcName,
+                        classFile = srcClass,
+                    })
+                elseif partyMode == "SHOW_ALL" then
+                    NS:SpawnCombatNumber(cx, cy, nil, false, false, 1, MISS_LABELS[act], "AUTO", anchorFrame, false, nil)
+                end
             end
         end
     end)
@@ -713,6 +1122,7 @@ function NS:InitCombatText()
                 p:Hide()
                 p.burst:Hide()
                 p.critTag:Hide()
+                if p.sourceTag then p.sourceTag:Hide() end
                 p.anchorFrame = nil
                 p.anchorSeq = nil
                 table.remove(activePopups, i)
@@ -782,11 +1192,12 @@ function NS:InitCombatText()
                     jy = math.cos(t * 82.0) * jAmp
                 end
 
+                local maxA = p.maxAlpha or 1.0
                 local fadeStart = dur * 0.68
                 if t > fadeStart then
-                    p:SetAlpha(math.max(0, 1.0 - ((t - fadeStart) / (dur - fadeStart))))
+                    p:SetAlpha(math.max(0, (1.0 - ((t - fadeStart) / (dur - fadeStart))) * maxA))
                 else
-                    p:SetAlpha(1.0)
+                    p:SetAlpha(maxA)
                 end
 
                 -- 4. Position glued directly onto the mob's Nameplate in 3D space (with safe recycle/death handoff!)
@@ -819,6 +1230,7 @@ function NS:InitCombatText()
                             p:Hide()
                             p.burst:Hide()
                             p.critTag:Hide()
+                            if p.sourceTag then p.sourceTag:Hide() end
                             table.remove(activePopups, i)
                             table.insert(freePopups, p)
                             positioned = true

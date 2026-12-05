@@ -1,7 +1,7 @@
 local ADDON_NAME, NS = ...
 _G.ForeverBars = NS
 
-NS.VERSION = "1.7.1"
+NS.VERSION = "1.8.0"
 NS.MEDIA_PATH = "Interface\\AddOns\\" .. ADDON_NAME .. "\\Media\\"
 
 -- =========================================================
@@ -66,6 +66,7 @@ local DEFAULTS = {
     fctOffsetY = 22,       -- Manuelle Y-Position relativ zum Gegner (-100 .. +180)
     fctSkillColor = "GOLD",-- Besondere Farbe für physische Skills ("GOLD" | "ORANGE" | "CYAN" | "CRIMSON")
     fctDimAutoAttacks = true, -- Normale Auto-Attacks dezent weiß & etwas kleiner als Skills
+    fctPartyMode = "MINE_ONLY", -- "MINE_ONLY" | "SHOW_TAGGED" | "SHOW_ALL"
     fctCritGlow = true,    -- Goldener Starburst-Blitz hinter Crits
     fctCritSound = false,  -- Optionaler knackiger Crit-Sound
     fctHideBlizzard = true,-- Blendet doppelte Standard-WoW-Schadenszahlen aus
@@ -115,6 +116,12 @@ NS.FCT_SKILL_COLORS = {
     { key = "ORANGE",  label = "Glut-Orange",           rgb = { 1.00, 0.54, 0.16 } },
     { key = "CYAN",    label = "Energie-Türkis",        rgb = { 0.28, 0.94, 0.96 } },
     { key = "CRIMSON", label = "Blut-Karmesin",         rgb = { 1.00, 0.34, 0.36 } },
+}
+
+NS.FCT_PARTY_MODES = {
+    { key = "MINE_ONLY",   label = "Nur eigene Zahlen (Mitspieler aus)" },
+    { key = "SHOW_TAGGED", label = "Mitspieler markiert (Name & kleiner)" },
+    { key = "SHOW_ALL",    label = "Alle Zahlen gleich anzeigen" },
 }
 
 NS.TICK_MODES = {

@@ -357,19 +357,33 @@ local function BuildCombatTextControls(container, startY)
         skillColBtn:SetText(FindLabel(NS.FCT_SKILL_COLORS, NS.db.fctSkillColor or "GOLD"))
     end)
 
-    CreateCheckbox(container, "Auto-Attacks dezent weiß & kleiner als Skills anzeigen", 14, startY - 188,
+    local partyModeLabel = container:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    partyModeLabel:SetPoint("TOPLEFT", 18, startY - 186)
+    partyModeLabel:SetText("Mitspieler:")
+
+    local partyModeBtn = CreateBtn(container, "", 265, 22, function()
+        NS.db.fctPartyMode = CycleKey(NS.FCT_PARTY_MODES, NS.db.fctPartyMode or "MINE_ONLY")
+        NS:SyncAllOptionControls()
+        if NS.FirePreviewBurst then NS:FirePreviewBurst() end
+    end)
+    partyModeBtn:SetPoint("LEFT", partyModeLabel, "RIGHT", 28, 0)
+    table.insert(syncedControls, function()
+        partyModeBtn:SetText(FindLabel(NS.FCT_PARTY_MODES, NS.db.fctPartyMode or "MINE_ONLY"))
+    end)
+
+    CreateCheckbox(container, "Auto-Attacks dezent weiß & kleiner als Skills anzeigen", 14, startY - 214,
         function() return NS.db.fctDimAutoAttacks ~= false end,
         function(v) NS.db.fctDimAutoAttacks = v end
     )
-    CreateCheckbox(container, "Goldener Starburst-Lichtblitz hinter kritischen Treffern", 14, startY - 212,
+    CreateCheckbox(container, "Goldener Starburst-Lichtblitz hinter kritischen Treffern", 14, startY - 236,
         function() return NS.db.fctCritGlow ~= false end,
         function(v) NS.db.fctCritGlow = v end
     )
-    CreateCheckbox(container, "Knackiger Sound-Effekt bei Crits abspielen", 14, startY - 236,
+    CreateCheckbox(container, "Knackiger Sound-Effekt bei Crits abspielen", 14, startY - 258,
         function() return NS.db.fctCritSound == true end,
         function(v) NS.db.fctCritSound = v end
     )
-    CreateCheckbox(container, "Standard-WoW-Schadenszahlen ausblenden (keine Doppel-Zahlen)", 14, startY - 260,
+    CreateCheckbox(container, "Standard-WoW-Schadenszahlen ausblenden (keine Doppel-Zahlen)", 14, startY - 280,
         function() return NS.db.fctHideBlizzard ~= false end,
         function(v)
             NS.db.fctHideBlizzard = v
@@ -378,10 +392,10 @@ local function BuildCombatTextControls(container, startY)
     )
 
     local note = container:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    note:SetPoint("TOPLEFT", 18, startY - 290)
+    note:SetPoint("TOPLEFT", 18, startY - 308)
     note:SetPoint("RIGHT", -16, 0)
     note:SetJustifyH("LEFT")
-    note:SetText("Hinweis: Für 3D-Zahlen direkt am Gegner bitte gegnerische Namensplaketten [V] aktivieren. Farben: Auto = Weiß | Skill = Gold | Blutung = Rötlich-Weiß | Gift = Grün | Magie = Blau | Schatten = Lila.")
+    note:SetText("Hinweis: Mitspieler-Zahlen werden automatisch ausgeblendet oder kleiner mit [Name] in Klassenfarbe markiert (und zählen nie in deine Treffer-%). Für 3D-Zahlen am Mob [V] aktivieren.")
 end
 
 local function BuildHitStatsControls(container, startY)
@@ -620,7 +634,7 @@ function NS:InitConfigUI()
     end
 
     local panel = CreateFrame("Frame", "ForeverBarsConfigFrame", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
-    panel:SetSize(454, 598)
+    panel:SetSize(454, 622)
     panel:SetPoint("CENTER", UIParent, "CENTER", 0, 20)
     panel:SetFrameStrata("DIALOG")
     panel:SetClampedToScreen(true)
@@ -883,20 +897,20 @@ function NS:InitConfigUI()
         end
     end)
 
-    local function TriggerDemoHit(isCrit, school, hitKind)
+    local function TriggerDemoHit(isCrit, school, hitKind, partyMeta)
         if not demo:IsShown() then demo:Show() end
         local dmg = isCrit and math.random(920, 1890) or (hitKind == "AUTO" and math.random(120, 230) or math.random(320, 640))
         demo.trailRatio = math.max(demo.trailRatio, demo.hp / demo.maxHp)
         demo.trailHold = 0.18
         demo.hp = math.max(120, demo.hp - math.floor(demo.maxHp * (isCrit and 0.22 or 0.10)))
-        if isCrit and NS.db.critShake then
+        if isCrit and not partyMeta and NS.db.critShake then
             demo.shakeTime = demo.shakeDuration
         end
         NS:RefreshPreviewBar()
 
         local cx, cy = GetDemoScreenCenter()
         if cx and cy and NS.SpawnCombatNumber then
-            NS:SpawnCombatNumber(cx, cy + 12, dmg, isCrit, false, school or DEMO_SCHOOLS[math.random(#DEMO_SCHOOLS)], nil, hitKind or "SKILL", nil, true)
+            NS:SpawnCombatNumber(cx, cy + 12, dmg, isCrit, false, school or DEMO_SCHOOLS[math.random(#DEMO_SCHOOLS)], nil, hitKind or "SKILL", nil, true, partyMeta)
         end
     end
 
@@ -910,10 +924,18 @@ function NS:InitConfigUI()
             { school = 8,  kind = "SKILL", crit = false },
             { school = 32, kind = "SKILL", crit = true  },
         }
+        if NS.db and NS.db.fctPartyMode == "SHOW_TAGGED" then
+            table.insert(seq, 3, {
+                school = 16,
+                kind = "SKILL",
+                crit = false,
+                partyMeta = { isParty = true, name = "Kael", classFile = "MAGE" },
+            })
+        end
         for i, item in ipairs(seq) do
             C_Timer.After((i - 1) * 0.14, function()
                 if panel:IsShown() then
-                    TriggerDemoHit(item.crit, item.school, item.kind)
+                    TriggerDemoHit(item.crit, item.school, item.kind, item.partyMeta)
                 end
             end)
         end
