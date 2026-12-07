@@ -13,8 +13,8 @@ local SafeNumber = NS.SafeNumber
 local CRIT_BURST_TEX = NS.MEDIA_PATH .. "crit_burst.tga"
 
 function NS:PlayCritSound()
-    local key = (self.db and self.db.fctCritSoundStyle) or "IMPACT"
-    local soundPath = NS.MEDIA_PATH .. "Sounds\\crit_impact.ogg"
+    local key = (self.db and self.db.fctCritSoundStyle) or "CUSTOM"
+    local soundPath = NS.MEDIA_PATH .. "Sounds\\crit_custom.ogg"
     if NS.FCT_CRIT_SOUNDS then
         for _, item in ipairs(NS.FCT_CRIT_SOUNDS) do
             if item.key == key and item.path then

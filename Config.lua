@@ -45,14 +45,187 @@ local function FindLabel(list, key)
     return list[1].label
 end
 
-local function CycleKey(list, currentKey)
-    for i, item in ipairs(list) do
-        if item.key == currentKey then
-            local nextItem = list[(i % #list) + 1]
-            return nextItem.key, nextItem.label
-        end
+-- =========================================================
+-- Sleek Taint-Free Custom Dropdown Menu (Works in /fb & Options)
+-- =========================================================
+
+local dropdownBlocker = nil
+local dropdownMenu = nil
+local dropdownOwner = nil
+
+local function CloseActiveDropdown()
+    if dropdownMenu then
+        dropdownMenu:Hide()
     end
-    return list[1].key, list[1].label
+    if dropdownBlocker then
+        dropdownBlocker:Hide()
+    end
+    dropdownOwner = nil
+end
+
+local function EnsureDropdownPopup()
+    if dropdownMenu then
+        return dropdownMenu
+    end
+
+    dropdownBlocker = CreateFrame("Button", "ForeverBarsDropdownBlocker", UIParent)
+    dropdownBlocker:SetAllPoints(UIParent)
+    dropdownBlocker:SetFrameStrata("TOOLTIP")
+    dropdownBlocker:SetFrameLevel(90)
+    dropdownBlocker:EnableMouse(true)
+    dropdownBlocker:RegisterForClicks("LeftButtonDown", "RightButtonDown")
+    dropdownBlocker:SetScript("OnClick", CloseActiveDropdown)
+    dropdownBlocker:Hide()
+
+    local menu = CreateFrame("Frame", "ForeverBarsDropdownMenu", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
+    menu:SetFrameStrata("TOOLTIP")
+    menu:SetFrameLevel(100)
+    menu:SetClampedToScreen(true)
+    menu:EnableMouse(true)
+    if menu.SetBackdrop then
+        menu:SetBackdrop({
+            bgFile = "Interface\\Buttons\\WHITE8X8",
+            edgeFile = "Interface\\Buttons\\WHITE8X8",
+            edgeSize = 1.5,
+            insets = { left = 1, right = 1, top = 1, bottom = 1 },
+        })
+        menu:SetBackdropColor(0.06, 0.08, 0.12, 0.98)
+        menu:SetBackdropBorderColor(0.30, 0.72, 0.96, 1.0)
+    end
+    menu.rows = {}
+    menu:Hide()
+
+    dropdownMenu = menu
+    return menu
+end
+
+local function CreateDropdown(parent, w, h, list, getKey, onSelect)
+    local btn = CreateFrame("Button", nil, parent, BackdropTemplateMixin and "BackdropTemplate" or nil)
+    btn:SetSize(w, h)
+    if btn.SetBackdrop then
+        btn:SetBackdrop({
+            bgFile = "Interface\\Buttons\\WHITE8X8",
+            edgeFile = "Interface\\Buttons\\WHITE8X8",
+            edgeSize = 1,
+            insets = { left = 1, right = 1, top = 1, bottom = 1 },
+        })
+        btn:SetBackdropColor(0.10, 0.12, 0.17, 0.96)
+        btn:SetBackdropBorderColor(0.28, 0.44, 0.62, 0.95)
+    end
+
+    local label = btn:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    label:SetPoint("LEFT", btn, "LEFT", 8, 0)
+    label:SetPoint("RIGHT", btn, "RIGHT", -22, 0)
+    label:SetJustifyH("LEFT")
+    if label.SetWordWrap then
+        label:SetWordWrap(false)
+    end
+    btn.label = label
+
+    local arrow = btn:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    arrow:SetPoint("RIGHT", btn, "RIGHT", -7, 0)
+    arrow:SetText("|cff44ccffv|r")
+    btn.arrow = arrow
+
+    btn:SetScript("OnEnter", function(self)
+        if self.SetBackdropBorderColor then
+            self:SetBackdropBorderColor(0.40, 0.80, 1.00, 1.0)
+        end
+    end)
+    btn:SetScript("OnLeave", function(self)
+        if self.SetBackdropBorderColor then
+            self:SetBackdropBorderColor(0.28, 0.44, 0.62, 0.95)
+        end
+    end)
+    btn:SetScript("OnHide", function(self)
+        if dropdownOwner == self then
+            CloseActiveDropdown()
+        end
+    end)
+
+    local function sync()
+        btn.label:SetText(FindLabel(list, getKey()))
+    end
+    table.insert(syncedControls, sync)
+    sync()
+
+    btn:SetScript("OnClick", function(self)
+        if dropdownOwner == self and dropdownMenu and dropdownMenu:IsShown() then
+            CloseActiveDropdown()
+            return
+        end
+
+        local menu = EnsureDropdownPopup()
+        local rowH = 22
+        local pad = 4
+        local menuW = math.max(w, 190)
+        local menuH = (#list * rowH) + (pad * 2)
+        menu:SetSize(menuW, menuH)
+
+        local activeKey = getKey()
+        for i, item in ipairs(list) do
+            local row = menu.rows[i]
+            if not row then
+                row = CreateFrame("Button", nil, menu)
+                row:SetHeight(rowH)
+                local hl = row:CreateTexture(nil, "BACKGROUND")
+                hl:SetAllPoints(row)
+                hl:SetColorTexture(0.24, 0.58, 0.88, 0.36)
+                hl:Hide()
+                row.hl = hl
+
+                local txt = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+                txt:SetPoint("LEFT", row, "LEFT", 8, 0)
+                txt:SetPoint("RIGHT", row, "RIGHT", -8, 0)
+                txt:SetJustifyH("LEFT")
+                if txt.SetWordWrap then
+                    txt:SetWordWrap(false)
+                end
+                row.txt = txt
+
+                row:SetScript("OnEnter", function(r) r.hl:Show() end)
+                row:SetScript("OnLeave", function(r) r.hl:Hide() end)
+                menu.rows[i] = row
+            end
+
+            row:ClearAllPoints()
+            row:SetPoint("TOPLEFT", menu, "TOPLEFT", pad, -pad - ((i - 1) * rowH))
+            row:SetPoint("TOPRIGHT", menu, "TOPRIGHT", -pad, -pad - ((i - 1) * rowH))
+            row.hl:Hide()
+
+            if item.key == activeKey then
+                row.txt:SetText("|cff44ccff> " .. item.label .. "|r")
+            else
+                row.txt:SetText("|cffe2e8f0  " .. item.label .. "|r")
+            end
+
+            row:SetScript("OnClick", function()
+                CloseActiveDropdown()
+                onSelect(item.key, item)
+                NS:SyncAllOptionControls()
+            end)
+            row:Show()
+        end
+
+        for i = #list + 1, #menu.rows do
+            menu.rows[i]:Hide()
+        end
+
+        -- Open downward by default, or upward if too close to bottom of screen
+        menu:ClearAllPoints()
+        local btnBottom = self:GetBottom() or 300
+        if btnBottom < (menuH + 16) then
+            menu:SetPoint("BOTTOMLEFT", self, "TOPLEFT", 0, 2)
+        else
+            menu:SetPoint("TOPLEFT", self, "BOTTOMLEFT", 0, -2)
+        end
+
+        dropdownOwner = self
+        dropdownBlocker:Show()
+        menu:Show()
+    end)
+
+    return btn
 end
 
 function NS:SyncAllOptionControls()
@@ -70,29 +243,27 @@ local function BuildBarSettingsControls(container, startY)
     tickLabel:SetPoint("TOPLEFT", 18, startY)
     tickLabel:SetText("LoL-Staffelung:")
 
-    local tickBtn = CreateBtn(container, "", 275, 22, function()
-        NS.db.tickMode = CycleKey(NS.TICK_MODES, NS.db.tickMode or "AUTO")
-        NS:RefreshAllNameplates()
-        NS:SyncAllOptionControls()
-    end)
+    local tickBtn = CreateDropdown(container, 275, 22, NS.TICK_MODES,
+        function() return NS.db.tickMode or "AUTO" end,
+        function(key)
+            NS.db.tickMode = key
+            NS:RefreshAllNameplates()
+        end
+    )
     tickBtn:SetPoint("LEFT", tickLabel, "RIGHT", 12, 0)
-    table.insert(syncedControls, function()
-        tickBtn:SetText(FindLabel(NS.TICK_MODES, NS.db.tickMode or "AUTO"))
-    end)
 
     local textLabel = container:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     textLabel:SetPoint("TOPLEFT", 18, startY - 30)
     textLabel:SetText("HP-Anzeige:")
 
-    local textBtn = CreateBtn(container, "", 275, 22, function()
-        NS.db.textFormat = CycleKey(NS.TEXT_FORMATS, NS.db.textFormat or "BOTH")
-        NS:RefreshAllNameplates()
-        NS:SyncAllOptionControls()
-    end)
+    local textBtn = CreateDropdown(container, 275, 22, NS.TEXT_FORMATS,
+        function() return NS.db.textFormat or "BOTH" end,
+        function(key)
+            NS.db.textFormat = key
+            NS:RefreshAllNameplates()
+        end
+    )
     textBtn:SetPoint("LEFT", textLabel, "RIGHT", 25, 0)
-    table.insert(syncedControls, function()
-        textBtn:SetText(FindLabel(NS.TEXT_FORMATS, NS.db.textFormat or "BOTH"))
-    end)
 
     local fontLabel = container:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     fontLabel:SetPoint("TOPLEFT", 18, startY - 60)
@@ -224,42 +395,39 @@ local function BuildCombatTextControls(container, startY)
     anchorLabel:SetPoint("TOPLEFT", 18, startY - 30)
     anchorLabel:SetText("Anker-Position:")
 
-    local anchorBtn = CreateBtn(container, "", 265, 22, function()
-        NS.db.fctAnchorMode = CycleKey(NS.FCT_ANCHOR_MODES, NS.db.fctAnchorMode or "MOB")
-        NS:SyncAllOptionControls()
-    end)
+    local anchorBtn = CreateDropdown(container, 265, 22, NS.FCT_ANCHOR_MODES,
+        function() return NS.db.fctAnchorMode or "MOB" end,
+        function(key)
+            NS.db.fctAnchorMode = key
+        end
+    )
     anchorBtn:SetPoint("LEFT", anchorLabel, "RIGHT", 10, 0)
-    table.insert(syncedControls, function()
-        anchorBtn:SetText(FindLabel(NS.FCT_ANCHOR_MODES, NS.db.fctAnchorMode or "MOB"))
-    end)
 
     local styleLabel = container:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     styleLabel:SetPoint("TOPLEFT", 18, startY - 56)
     styleLabel:SetText("Flug-Animation:")
 
-    local styleBtn = CreateBtn(container, "", 265, 22, function()
-        NS.db.fctStyle = CycleKey(NS.FCT_STYLES, NS.db.fctStyle or "FOUNTAIN")
-        NS:SyncAllOptionControls()
-        if NS.FirePreviewBurst then NS:FirePreviewBurst() end
-    end)
+    local styleBtn = CreateDropdown(container, 265, 22, NS.FCT_STYLES,
+        function() return NS.db.fctStyle or "FOUNTAIN" end,
+        function(key)
+            NS.db.fctStyle = key
+            if NS.FirePreviewBurst then NS:FirePreviewBurst() end
+        end
+    )
     styleBtn:SetPoint("LEFT", styleLabel, "RIGHT", 10, 0)
-    table.insert(syncedControls, function()
-        styleBtn:SetText(FindLabel(NS.FCT_STYLES, NS.db.fctStyle or "FOUNTAIN"))
-    end)
 
     local fontLabel = container:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     fontLabel:SetPoint("TOPLEFT", 18, startY - 82)
     fontLabel:SetText("Schriftart:")
 
-    local fontBtn = CreateBtn(container, "", 265, 22, function()
-        NS.db.fctFont = CycleKey(NS.FCT_FONTS, NS.db.fctFont or "RUSSO")
-        NS:SyncAllOptionControls()
-        if NS.FirePreviewBurst then NS:FirePreviewBurst() end
-    end)
+    local fontBtn = CreateDropdown(container, 265, 22, NS.FCT_FONTS,
+        function() return NS.db.fctFont or "RUSSO" end,
+        function(key)
+            NS.db.fctFont = key
+            if NS.FirePreviewBurst then NS:FirePreviewBurst() end
+        end
+    )
     fontBtn:SetPoint("LEFT", fontLabel, "RIGHT", 36, 0)
-    table.insert(syncedControls, function()
-        fontBtn:SetText(FindLabel(NS.FCT_FONTS, NS.db.fctFont or "RUSSO"))
-    end)
 
     local scaleLabel = container:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     scaleLabel:SetPoint("TOPLEFT", 18, startY - 108)
@@ -347,29 +515,27 @@ local function BuildCombatTextControls(container, startY)
     skillColLabel:SetPoint("TOPLEFT", 18, startY - 160)
     skillColLabel:SetText("Skill-Farbe:")
 
-    local skillColBtn = CreateBtn(container, "", 265, 22, function()
-        NS.db.fctSkillColor = CycleKey(NS.FCT_SKILL_COLORS, NS.db.fctSkillColor or "GOLD")
-        NS:SyncAllOptionControls()
-        if NS.FirePreviewBurst then NS:FirePreviewBurst() end
-    end)
+    local skillColBtn = CreateDropdown(container, 265, 22, NS.FCT_SKILL_COLORS,
+        function() return NS.db.fctSkillColor or "GOLD" end,
+        function(key)
+            NS.db.fctSkillColor = key
+            if NS.FirePreviewBurst then NS:FirePreviewBurst() end
+        end
+    )
     skillColBtn:SetPoint("LEFT", skillColLabel, "RIGHT", 28, 0)
-    table.insert(syncedControls, function()
-        skillColBtn:SetText(FindLabel(NS.FCT_SKILL_COLORS, NS.db.fctSkillColor or "GOLD"))
-    end)
 
     local partyModeLabel = container:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     partyModeLabel:SetPoint("TOPLEFT", 18, startY - 186)
     partyModeLabel:SetText("Mitspieler:")
 
-    local partyModeBtn = CreateBtn(container, "", 265, 22, function()
-        NS.db.fctPartyMode = CycleKey(NS.FCT_PARTY_MODES, NS.db.fctPartyMode or "MINE_ONLY")
-        NS:SyncAllOptionControls()
-        if NS.FirePreviewBurst then NS:FirePreviewBurst() end
-    end)
+    local partyModeBtn = CreateDropdown(container, 265, 22, NS.FCT_PARTY_MODES,
+        function() return NS.db.fctPartyMode or "MINE_ONLY" end,
+        function(key)
+            NS.db.fctPartyMode = key
+            if NS.FirePreviewBurst then NS:FirePreviewBurst() end
+        end
+    )
     partyModeBtn:SetPoint("LEFT", partyModeLabel, "RIGHT", 28, 0)
-    table.insert(syncedControls, function()
-        partyModeBtn:SetText(FindLabel(NS.FCT_PARTY_MODES, NS.db.fctPartyMode or "MINE_ONLY"))
-    end)
 
     CreateCheckbox(container, "Auto-Attacks dezent weiß & kleiner als Skills anzeigen", 14, startY - 214,
         function() return NS.db.fctDimAutoAttacks ~= false end,
@@ -387,18 +553,17 @@ local function BuildCombatTextControls(container, startY)
         end
     )
 
-    local critSndBtn = CreateBtn(container, "", 226, 20, function()
-        NS.db.fctCritSoundStyle = CycleKey(NS.FCT_CRIT_SOUNDS, NS.db.fctCritSoundStyle or "IMPACT")
-        NS.db.fctCritSound = true
-        NS:SyncAllOptionControls()
-        if NS.PlayCritSound then NS:PlayCritSound() end
-    end)
+    local critSndBtn = CreateDropdown(container, 226, 22, NS.FCT_CRIT_SOUNDS,
+        function() return NS.db.fctCritSoundStyle or "CUSTOM" end,
+        function(key)
+            NS.db.fctCritSoundStyle = key
+            NS.db.fctCritSound = true
+            if NS.PlayCritSound then NS:PlayCritSound() end
+        end
+    )
     critSndBtn:SetPoint("LEFT", critSndCb, "RIGHT", 76, 0)
-    table.insert(syncedControls, function()
-        critSndBtn:SetText(FindLabel(NS.FCT_CRIT_SOUNDS, NS.db.fctCritSoundStyle or "IMPACT"))
-    end)
 
-    local critSndTest = CreateBtn(container, "Hören", 54, 20, function()
+    local critSndTest = CreateBtn(container, "Hören", 54, 22, function()
         if NS.PlayCritSound then NS:PlayCritSound() end
     end)
     critSndTest:SetPoint("LEFT", critSndBtn, "RIGHT", 6, 0)
