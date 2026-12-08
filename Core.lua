@@ -1,7 +1,7 @@
 local ADDON_NAME, NS = ...
 _G.ForeverBars = NS
 
-NS.VERSION = "1.10.0"
+NS.VERSION = "1.11.0"
 NS.MEDIA_PATH = "Interface\\AddOns\\" .. ADDON_NAME .. "\\Media\\"
 
 -- =========================================================
@@ -177,8 +177,12 @@ function NS:FormatNumber(num)
     if not num then
         return ""
     end
-    if num >= 1000000 then
+    if num >= 1000000000 then
+        return string.format("%.2fB", num / 1000000000)
+    elseif num >= 1000000 then
         return string.format("%.2fM", num / 1000000)
+    elseif num >= 100000 then
+        return string.format("%.0fk", num / 1000)
     elseif num >= 10000 then
         return string.format("%.1fk", num / 1000)
     elseif num >= 1000 then
@@ -244,8 +248,18 @@ function NS:ComputeTicks(maxHp)
             step = 1000; majorEvery = 5 -- Classic LoL 1k / 5k
         elseif maxHp <= 120000 then
             step = 5000; majorEvery = 5
+        elseif maxHp <= 350000 then
+            step = 25000; majorEvery = 4
+        elseif maxHp <= 1200000 then
+            step = 100000; majorEvery = 5
+        elseif maxHp <= 6000000 then
+            step = 500000; majorEvery = 5
+        elseif maxHp <= 25000000 then
+            step = 1000000; majorEvery = 5
+        elseif maxHp <= 150000000 then
+            step = 10000000; majorEvery = 5
         else
-            step = 10000; majorEvery = 5
+            step = 50000000; majorEvery = 5
         end
     elseif mode == "STEP100" then
         step = 100; majorEvery = 5

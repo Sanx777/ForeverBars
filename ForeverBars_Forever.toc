@@ -3,7 +3,7 @@
 ## Notes: Adds HP numbers, LoL-style segmented health ticks, sky-blue party bars, swimming wave edge, armor-shred cracks, crit shake, death shatter, and satisfying floating combat text to WoW Forever.
 ## Notes-deDE: Erweitert Namensplaketten (V) um HP-Zahlen, LoL-Staffelung, hellblaue Gruppenbalken, Wellen-Kante, Rüstungsbruch-Risse, Crit-Wackeln, Tod-Zerspringen und wuchtigen Combat-Text.
 ## Author: Antigravity
-## Version: 1.10.0
+## Version: 1.11.0
 ## Category: Unit Frames
 ## Category-deDE: Einheitenfenster
 ## SavedVariables: ForeverBarsDB

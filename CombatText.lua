@@ -63,8 +63,10 @@ local BLEED_KEYWORDS = {
     "tiefe wunden", "deep wounds",
     "krallenhieb", "rake",
     "zerfetzen", "rip",
+    "hauen", "thrash",
     "anspringen", "pounce",
     "zerfleischen", "lacerate",
+    "blutseuche", "blood plague",
     "blutende", "bleed",
 }
 
@@ -576,16 +578,30 @@ end
 -- =========================================================
 
 local CLASS_SCHOOLS = {
-    WARRIOR = 1,                  -- Physical
-    ROGUE   = 1 + 8,              -- Physical + Poison/Nature
-    MAGE    = 4 + 16 + 64,        -- Fire + Frost + Arcane
-    WARLOCK = 4 + 32,             -- Fire + Shadow
-    PRIEST  = 2 + 32,             -- Holy + Shadow
-    PALADIN = 1 + 2,              -- Physical + Holy
-    HUNTER  = 1 + 4 + 8 + 64,     -- Physical + Fire + Nature + Arcane
-    SHAMAN  = 1 + 4 + 8 + 16,     -- Physical + Fire + Nature + Frost
-    DRUID   = 1 + 8 + 64,         -- Physical + Nature + Arcane
+    WARRIOR     = 1,                  -- Physical
+    ROGUE       = 1 + 8,              -- Physical + Poison/Nature
+    MAGE        = 4 + 16 + 64,        -- Fire + Frost + Arcane
+    WARLOCK     = 4 + 32,             -- Fire + Shadow
+    PRIEST      = 2 + 32,             -- Holy + Shadow
+    PALADIN     = 1 + 2,              -- Physical + Holy
+    HUNTER      = 1 + 4 + 8 + 64,     -- Physical + Fire + Nature + Arcane
+    SHAMAN      = 1 + 4 + 8 + 16,     -- Physical + Fire + Nature + Frost
+    DRUID       = 1 + 8 + 64,         -- Physical + Nature + Arcane
+    DEATHKNIGHT = 1 + 16 + 32,        -- Physical + Frost + Shadow (Retail)
+    MONK        = 1 + 8,              -- Physical + Nature (Retail)
+    DEMONHUNTER = 1 + 4 + 32 + 64,    -- Physical + Fire + Shadow + Arcane/Chaos (Retail)
+    EVOKER      = 4 + 8 + 16 + 64,    -- Fire + Nature + Frost + Arcane (Retail)
 }
+
+local function CanUseOpenWorldRangeCheck()
+    if IsInInstance then
+        local ok, inInst = pcall(IsInInstance)
+        if ok and SafeBool(inInst) then
+            return false
+        end
+    end
+    return CheckInteractDistance ~= nil
+end
 
 local function MaskMatchesClass(mask, classFile)
     if not mask or not classFile then
@@ -805,14 +821,12 @@ function NS:InitCombatText()
             return "PARTY", pName, pClass
         end
 
-        -- 3. Physical hit while we are NOT in melee range and NOT a Hunter (and didn't just cast/throw)
-        if mask == 1 and playerClass ~= "HUNTER" and not recentlyCast then
-            if CheckInteractDistance then
-                local okD, close = pcall(CheckInteractDistance, unit, 3)
-                if okD and not SafeBool(close) then
-                    local pName, pClass = FindPartySourceForHit(unit, 1, now)
-                    return "PARTY", pName, pClass
-                end
+        -- 3. Physical hit while we are NOT in melee range and NOT a Hunter (open-world safe; CheckInteractDistance is restricted in Retail instances!)
+        if mask == 1 and playerClass ~= "HUNTER" and not recentlyCast and CanUseOpenWorldRangeCheck() then
+            local okD, close = pcall(CheckInteractDistance, unit, 3)
+            if okD and not SafeBool(close) then
+                local pName, pClass = FindPartySourceForHit(unit, 1, now)
+                return "PARTY", pName, pClass
             end
         end
 
@@ -1071,7 +1085,7 @@ function NS:InitCombatText()
                     if hasBleed then
                         local isOffTarget = (unit ~= "target")
                         local outOfMelee = false
-                        if CheckInteractDistance then
+                        if CanUseOpenWorldRangeCheck() then
                             local okD, close = pcall(CheckInteractDistance, unit, 3)
                             if okD and not SafeBool(close) then
                                 outOfMelee = true
