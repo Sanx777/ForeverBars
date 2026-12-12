@@ -1,7 +1,7 @@
 local ADDON_NAME, NS = ...
 _G.ForeverBars = NS
 
-NS.VERSION = "1.13.0"
+NS.VERSION = "1.14.0"
 NS.MEDIA_PATH = "Interface\\AddOns\\" .. ADDON_NAME .. "\\Media\\"
 
 -- =========================================================
@@ -69,7 +69,8 @@ local DEFAULTS = {
     fctPartyMode = "MINE_ONLY", -- "MINE_ONLY" | "SHOW_TAGGED" | "SHOW_ALL"
     fctCritGlow = true,    -- Goldener Starburst-Blitz hinter Crits
     fctCritSound = true,   -- Eigener Crit-Sound
-    fctCritSoundStyle = "CUSTOM", -- "CUSTOM" | "IMPACT" | "BLADE" | "ARCADE"
+    fctCritSoundStyle = "CUSTOM", -- "CUSTOM" | ...
+    fctMuteBlizzardCrit = false,  -- Originalen WoW-Waffen-Crit-Sound stummschalten (MuteSoundFile)
     fctHideBlizzard = true,-- Blendet doppelte Standard-WoW-Schadenszahlen aus
 
     -- Hit / Miss / Parry Statistics Chat Window & Pie Chart

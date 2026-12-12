@@ -12,6 +12,54 @@ local SafeNumber = NS.SafeNumber
 
 local CRIT_BURST_TEX = NS.MEDIA_PATH .. "crit_burst.tga"
 
+-- Exact Blizzard Weapon Critical Hit FileDataIDs (743 verified IDs from wow-listfile, excluding parry)
+local BLIZZ_CRIT_SOUND_RANGES = {
+    567619, 567625, 567628, 567630, 567637, 567640, 567642, {567647,567648},
+    567653, 567658, {567662,567663}, 567668, 567689, {567693,567694}, {567696,567697}, 567702,
+    567706, 567724, 567732, 567739, {567745,567746}, 567749, 567751, 567757,
+    {567762,567763}, 567766, 567770, {567777,567778}, 567782, 567787, 567789, 567792,
+    567796, 567802, 567806, 567809, 567814, 567818, 567821, 567827,
+    567829, 567869, 567872, 567874, {567878,567879}, 567886, 567890, 567894,
+    {567903,567904}, {567910,567912}, 567914, {567925,567926}, {567932,567933}, 567940, 567944, 1099809,
+    1099814, 1099819, 1099828, {1240622,1240626}, {1247389,1247398}, {1247404,1247418}, {1247424,1247428}, {1247509,1247533},
+    {1247539,1247548}, {1260338,1260345}, {1260355,1260360}, {1260395,1260400}, {1260411,1260415}, {1260426,1260430}, {1260441,1260446}, {1260457,1260461},
+    {1260502,1260506}, {1260516,1260520}, {1260531,1260535}, {1260546,1260550}, {1260561,1260565}, {1282078,1282082}, {1324750,1324754}, {1324765,1324769},
+    {1324799,1324803}, {1324814,1324818}, {1324829,1324833}, {1324843,1324847}, {1324858,1324862}, {1331278,1331282}, {1331293,1331297}, {1331308,1331312},
+    {1331323,1331327}, {1331358,1331362}, {1331373,1331377}, {1341123,1341127}, {1341138,1341142}, {1341154,1341158}, {1341169,1341181}, {1341193,1341198},
+    {1341209,1341214}, {1341225,1341234}, {1353849,1353853}, {1353864,1353868}, {1353880,1353889}, {1357073,1357082}, {1357094,1357103}, {1357114,1357122},
+    {1357135,1357141}, {1357149,1357157}, {1357168,1357179}, {1357192,1357199}, {1357217,1357226}, {1357238,1357247}, {1357258,1357269}, {1357285,1357289},
+    {1357291,1357292}, {1357300,1357308}, {1357319,1357330}, {1357343,1357350}, {1380884,1380886}, {1380894,1380896}, {1380918,1380920}, {1380928,1380930},
+    {1380938,1380940}, {1380947,1380949}, {1380957,1380959}, {1393077,1393081}, {1393680,1393700}, {1393763,1393783}, {1393846,1393866}, {1393928,1393948},
+    {1394014,1394028}, {1394043,1394045}, {1394053,1394055}, {1394098,1394118}, {1394179,1394199}, {1396150,1396184}, {1413888,1413892}, {1415002,1415004},
+    {1415012,1415014}, {1415022,1415024}, {1415032,1415034}, {1415042,1415044}, {1415052,1415055}, {1415083,1415085}, {1415092,1415115}, {1415181,1415183},
+}
+
+local blizzCritMutedState = false
+
+function NS:ApplyBlizzardCritMute()
+    if not self.db then
+        return
+    end
+    local wantMute = (self.db.fctMuteBlizzardCrit == true)
+    if wantMute == blizzCritMutedState then
+        return
+    end
+    local fn = wantMute and MuteSoundFile or UnmuteSoundFile
+    if not fn then
+        return
+    end
+    for _, entry in ipairs(BLIZZ_CRIT_SOUND_RANGES) do
+        if type(entry) == "table" then
+            for id = entry[1], entry[2] do
+                pcall(fn, id)
+            end
+        else
+            pcall(fn, entry)
+        end
+    end
+    blizzCritMutedState = wantMute
+end
+
 function NS:PlayCritSound()
     local key = (self.db and self.db.fctCritSoundStyle) or "CUSTOM"
     local soundPath = NS.MEDIA_PATH .. "Sounds\\crit_custom.ogg"
@@ -941,6 +989,7 @@ function NS:InitCombatText()
                 playerClass = SafeString(cf) or playerClass
             end
             NS:ApplyBlizzardFCTCVar()
+            NS:ApplyBlizzardCritMute()
             if NS.db and NS.db.hitStatsEnabled ~= false and C_Timer and C_Timer.After then
                 C_Timer.After(1.2, function()
                     if NS.db and NS.db.hitStatsEnabled ~= false and NS.EnsureHitStatsChatWindow then
@@ -963,6 +1012,7 @@ function NS:InitCombatText()
             playerChanneling = false
             lastCombatExitAt = GetTime()
             NS:ApplyBlizzardFCTCVar()
+            NS:ApplyBlizzardCritMute()
             if NS.RenderHitStatsChat then
                 NS:RenderHitStatsChat(true)
             end
@@ -1296,6 +1346,7 @@ function NS:InitCombatText()
 
     self.fctFrame = f
     self:ApplyBlizzardFCTCVar()
+    self:ApplyBlizzardCritMute()
 end
 
 -- =========================================================

@@ -576,7 +576,15 @@ local function BuildCombatTextControls(container, startY)
         if NS.PlayCritSound then NS:PlayCritSound() end
     end)
     critSndTest:SetPoint("LEFT", critSndBtn, "RIGHT", 6, 0)
-    CreateCheckbox(container, "Standard-WoW-Schadenszahlen ausblenden (keine Doppel-Zahlen)", 14, startY - 280,
+
+    CreateCheckbox(container, "Originalen WoW-Crit-Sound stummschalten (MuteSoundFile)", 32, startY - 282,
+        function() return NS.db.fctMuteBlizzardCrit == true end,
+        function(v)
+            NS.db.fctMuteBlizzardCrit = v
+            if NS.ApplyBlizzardCritMute then NS:ApplyBlizzardCritMute() end
+        end
+    )
+    CreateCheckbox(container, "Standard-WoW-Schadenszahlen ausblenden (keine Doppel-Zahlen)", 14, startY - 306,
         function() return NS.db.fctHideBlizzard ~= false end,
         function(v)
             NS.db.fctHideBlizzard = v
@@ -585,7 +593,7 @@ local function BuildCombatTextControls(container, startY)
     )
 
     local note = container:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    note:SetPoint("TOPLEFT", 18, startY - 308)
+    note:SetPoint("TOPLEFT", 18, startY - 334)
     note:SetPoint("RIGHT", -16, 0)
     note:SetJustifyH("LEFT")
     note:SetText("Hinweis: Mitspieler-Zahlen werden automatisch ausgeblendet oder kleiner mit [Name] in Klassenfarbe markiert (und zählen nie in deine Treffer-%). Für 3D-Zahlen am Mob [V] aktivieren.")
