@@ -158,8 +158,12 @@ local function CreateDropdown(parent, w, h, list, getKey, onSelect)
         local menu = EnsureDropdownPopup()
         local rowH = 22
         local pad = 4
-        local menuW = math.max(w, 190)
-        local menuH = (#list * rowH) + (pad * 2)
+        local cols = (#list > 10) and 2 or 1
+        local rowsPerCol = math.ceil(#list / cols)
+        local colGap = (cols > 1) and 6 or 0
+        local colW = (cols > 1) and math.max(205, math.floor(w * 0.92)) or math.max(w, 190)
+        local menuW = (colW * cols) + (colGap * (cols - 1)) + (pad * 2)
+        local menuH = (rowsPerCol * rowH) + (pad * 2)
         menu:SetSize(menuW, menuH)
 
         local activeKey = getKey()
@@ -188,9 +192,14 @@ local function CreateDropdown(parent, w, h, list, getKey, onSelect)
                 menu.rows[i] = row
             end
 
+            local colIdx = math.floor((i - 1) / rowsPerCol)
+            local rowIdx = (i - 1) % rowsPerCol
+            local xOff = pad + (colIdx * (colW + colGap))
+            local yOff = -pad - (rowIdx * rowH)
+
             row:ClearAllPoints()
-            row:SetPoint("TOPLEFT", menu, "TOPLEFT", pad, -pad - ((i - 1) * rowH))
-            row:SetPoint("TOPRIGHT", menu, "TOPRIGHT", -pad, -pad - ((i - 1) * rowH))
+            row:SetSize(colW, rowH)
+            row:SetPoint("TOPLEFT", menu, "TOPLEFT", xOff, yOff)
             row.hl:Hide()
 
             if item.key == activeKey then

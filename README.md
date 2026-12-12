@@ -26,7 +26,7 @@ Erweitert die Namensplaketten (`V` / `Shift+V`) in **World of Warcraft: Forever*
    ```
 
 ### Option B: Manuell per fertiger Release-ZIP (ohne Umbenennen)
-1. Lade unter [**Releases**](https://github.com/Sanx777/ForeverBars/releases/latest) die aktuelle **`ForeverBars-v1.12.0.zip`** herunter.
+1. Lade unter [**Releases**](https://github.com/Sanx777/ForeverBars/releases/latest) die aktuelle **`ForeverBars-v1.13.0.zip`** herunter.
 2. Entpacke den Ordner `ForeverBars` direkt nach:
    ```text
    World of Warcraft\_forever_\Interface\AddOns\
@@ -38,3 +38,7 @@ Erweitert die Namensplaketten (`V` / `Shift+V`) in **World of Warcraft: Forever*
   - *Rechtsklick:* Direkt zu **Optionen → AddOns → ForeverBars**
   - *Linksklick + Ziehen:* Icon frei um den Minimap-Rand verschieben
 - **Chat-Befehle:** `/fb` (oder `/foreverbars`), `/fb pie` (Kuchendiagramm an/aus), `/fb stats` (Treffer-Chat öffnen), `/fb stats reset` (Statistik leeren), `/fb portrait 0..100`, `/fb mode auto|10%|100|500|1000|off`, `/fb text both|num|curmax|pct`, `/fb minimap`
+
+## Credits & Lizenzen
+- **Schriftarten:** *Russo One*, *Anton* und *Bangers* (Google Fonts, lizenziert unter der **SIL Open Font License 1.1**).
+- **Sound-Effekte:** Eigene Synthese (*Juicy Impact*, *Klingen-Clang*, *Arcade-Pop*) sowie lizenzfreie Sound-Effekte von **[Pixabay](https://pixabay.com/)** (genutzt unter der **Pixabay Content License**; eingebunden als Teil dieses AddOns).

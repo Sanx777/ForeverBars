@@ -1,7 +1,7 @@
 local ADDON_NAME, NS = ...
 _G.ForeverBars = NS
 
-NS.VERSION = "1.12.0"
+NS.VERSION = "1.13.0"
 NS.MEDIA_PATH = "Interface\\AddOns\\" .. ADDON_NAME .. "\\Media\\"
 
 -- =========================================================
@@ -127,15 +127,24 @@ NS.FCT_PARTY_MODES = {
 
 NS.FCT_CRIT_SOUNDS = {
     { key = "CUSTOM",   label = "Custom Punch (Dein Sound)",       path = NS.MEDIA_PATH .. "Sounds\\crit_custom.ogg" },
-    { key = "BOOM",     label = "Schwere Explosion (Boom)",        path = NS.MEDIA_PATH .. "Sounds\\crit_boom.ogg" },
+    { key = "SLASH",    label = "Schwert-Hieb (Slash)",            path = NS.MEDIA_PATH .. "Sounds\\crit_slash.ogg" },
+    { key = "SHATTER",  label = "Glas-Splitter (Shatter)",         path = NS.MEDIA_PATH .. "Sounds\\crit_shatter.ogg" },
+    { key = "CLASH",    label = "Stahl-Aufprall (Clash)",          path = NS.MEDIA_PATH .. "Sounds\\crit_clash.ogg" },
+    { key = "KATANA",   label = "Katana-Klang (Stahl)",            path = NS.MEDIA_PATH .. "Sounds\\crit_katana.ogg" },
+    { key = "SLICE",    label = "Klingen-Schnitt (Slice)",         path = NS.MEDIA_PATH .. "Sounds\\crit_slice.ogg" },
+    { key = "CHIME",    label = "Klingen-Glocke (Chime)",          path = NS.MEDIA_PATH .. "Sounds\\crit_chime.ogg" },
+    { key = "DING",     label = "Metall-Ding (Glocke)",            path = NS.MEDIA_PATH .. "Sounds\\crit_ding.ogg" },
+    { key = "WHIP",     label = "Peitschen-Hieb (Whip)",           path = NS.MEDIA_PATH .. "Sounds\\crit_whip.ogg" },
+    { key = "THUD",     label = "Kurzer Punch (Thud)",             path = NS.MEDIA_PATH .. "Sounds\\crit_thud.ogg" },
     { key = "SMACK",    label = "Harter Schlag (Smack)",           path = NS.MEDIA_PATH .. "Sounds\\crit_smack.ogg" },
     { key = "SLAP",     label = "Knackiger Slap (Comic)",          path = NS.MEDIA_PATH .. "Sounds\\crit_slap.ogg" },
-    { key = "DING",     label = "Metall-Ding (Glocke)",            path = NS.MEDIA_PATH .. "Sounds\\crit_ding.ogg" },
-    { key = "BASSDROP", label = "Tiefer Bass-Drop (Kino)",         path = NS.MEDIA_PATH .. "Sounds\\crit_bassdrop.ogg" },
+    { key = "BOING",    label = "Comic-Boing (Feder)",             path = NS.MEDIA_PATH .. "Sounds\\crit_boing.ogg" },
     { key = "HIT",      label = "Fighter-Treffer (Impact)",        path = NS.MEDIA_PATH .. "Sounds\\crit_hit.ogg" },
-    { key = "IMPACT",   label = "Juicy Impact (Punch + Kristall)", path = NS.MEDIA_PATH .. "Sounds\\crit_impact.ogg" },
-    { key = "BLADE",    label = "Klingen-Clang (Metallisch)",      path = NS.MEDIA_PATH .. "Sounds\\crit_blade.ogg" },
-    { key = "ARCADE",   label = "Arcade-Pop (Knackig)",            path = NS.MEDIA_PATH .. "Sounds\\crit_arcade.ogg" },
+    { key = "BOOM",     label = "Schwere Explosion (Boom)",        path = NS.MEDIA_PATH .. "Sounds\\crit_boom.ogg" },
+    { key = "BASSDROP", label = "Tiefer Bass-Drop (Kino)",         path = NS.MEDIA_PATH .. "Sounds\\crit_bassdrop.ogg" },
+    { key = "IMPACT",   label = "Juicy Impact (Synth)",            path = NS.MEDIA_PATH .. "Sounds\\crit_impact.ogg" },
+    { key = "BLADE",    label = "Klingen-Clang (Synth)",           path = NS.MEDIA_PATH .. "Sounds\\crit_blade.ogg" },
+    { key = "ARCADE",   label = "Arcade-Pop (Synth)",              path = NS.MEDIA_PATH .. "Sounds\\crit_arcade.ogg" },
 }
 
 NS.TICK_MODES = {
